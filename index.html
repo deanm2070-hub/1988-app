@@ -233,8 +233,10 @@ legend{font-size:12px;color:var(--muted);font-weight:500;padding:0 4px}
 .job{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:6px}
 .job .budget{font-family:var(--f-mono);font-size:13px}
 .job a.note{color:var(--orange)}
-.roleseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.roleseg label{border:1.5px solid var(--line);border-radius:10px;padding:12px;text-align:center;cursor:pointer;font-weight:700}
+.roleseg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.roleseg label{position:relative;border:1.5px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;cursor:pointer;font-weight:700}
+.btn.danger{background:#d6453d;color:#fff;border-color:#d6453d}
+.subrow[hidden]{display:none}
 .roleseg label small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
 .roleseg input{position:absolute;opacity:0;pointer-events:none}
 .roleseg label:has(input:checked){border-color:var(--orange);color:var(--orange)}
@@ -339,14 +341,20 @@ const N_OWNER={
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let state={plan:store.get("plan","free"),unlocked:store.get("unlocked",[]),myCrews:store.get("myCrews2",[]),myJobs:store.get("myJobs2",[]),
   f:Object.assign({city:"",dist:"",trade:"",kw:"",verified:false,sort:"top"},store.get("filters2",{})),
-  user:store.get("user",null),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
+  user:store.get("user",null),deleted:store.get("deleted",[]),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
   priv:Object.assign({showPhone:true,hideViews:false,pushNew:true},store.get("priv",{})),ntab:"contact",after:"notify"};
 if(!state.subs)state.subs=[{city:"新北市",dist:"",trade:"泥作"},{city:"台北市",dist:"大安區",trade:""}];
-const save=()=>{["customTrades","plan","unlocked","favs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
+const save=()=>{["deleted","customTrades","plan","unlocked","favs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
-const allCrews=()=>[...state.myCrews,...SAMPLE_CREWS];
-const allJobs=()=>[...state.myJobs,...SAMPLE_JOBS];
+const allCrews=()=>[...state.myCrews,...SAMPLE_CREWS].filter(c=>!state.deleted.includes(c.id));
+const allJobs=()=>[...state.myJobs,...SAMPLE_JOBS].filter(j=>!state.deleted.includes(j.id));
+const isAdmin=()=>state.user&&state.user.role==="admin";
+const ROLE={owner:"業主",crew:"工班",admin:"管理員"};
+function delItem(kind,id){if(id.startsWith("m")){if(kind==="crew")state.myCrews=state.myCrews.filter(c=>c.id!==id);else state.myJobs=state.myJobs.filter(j=>j.id!==id)}else if(!state.deleted.includes(id))state.deleted.push(id);
+  state.favs=state.favs.filter(x=>x!==id);save()}
+// 兩段式刪除：第一次按變成「確認刪除」，3 秒內再按一次才刪
+function armDelete(btn,go){if(btn.dataset.armed){go();return}btn.dataset.armed="1";const t=btn.textContent;btn.textContent="再按一次確認刪除";btn.classList.add("danger");setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=t;btn.classList.remove("danger")}},3000)}
 const opts=(arr,sel,all)=>`<option value="">${all}</option>`+arr.map(x=>`<option${x===sel?" selected":""}>${x}</option>`).join("");
 const rating=c=>c.reviews.length?c.reviews.reduce((s,r)=>s+r[1],0)/c.reviews.length:0;
 const serves=(c,city,dist)=>c.cities.includes(city)&&(!dist||!(c.dists[city]&&c.dists[city].length)||c.dists[city].includes(dist));
@@ -368,7 +376,7 @@ const subMatches=s=>isCrew()
 function bar(title,back){
   $("#barTitle").textContent=title;
   $("#barL").innerHTML=back?`<a class="back" href="#${back}">‹ 返回</a>`:`<a class="mark" href="#search"><span class="one">1</span>998</a>`;
-  $("#barR").textContent=state.user?(state.user.role==="crew"?"工班":"業主"):"";
+  $("#barR").textContent=state.user?ROLE[state.user.role]:"";
 }
 function renderTabs(cur){
   const unread=state.user&&!state.seen?N().contact.filter(x=>x[4]).length:0;
@@ -420,7 +428,7 @@ function openCrew(id){
   const c=allCrews().find(x=>x.id===id); if(!c)return;
   const see=canSee(id), left=state.plan==="free"&&state.unlocked.length<1, rt=rating(c), fav=state.favs.includes(id);
   $("#overlay").innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
-    <div class="sheet-top"><button class="btn sm ghost" id="fav">${fav?"★ 已收藏":"☆ 收藏"}</button><button class="btn sm ghost" id="close">關閉</button></div>
+    <div class="sheet-top"><button class="btn sm ghost" id="fav">${fav?"★ 已收藏":"☆ 收藏"}</button><span style="display:flex;gap:8px">${isAdmin()||id.startsWith("m")?`<button class="btn sm ghost" id="delCrew">刪除</button>`:""}<button class="btn sm ghost" id="close">關閉</button></span></div>
     <div class="card-head">${av(c)}<div class="card-title"><h2>${esc(c.name)}</h2><div class="sub">負責人 ${esc(c.boss)}・<span class="star">★</span> ${rt?rt.toFixed(1):"尚無評價"}・年資 ${c.years} 年</div></div>${lg(c)}</div>
     <div class="badges">${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}${c.tax?"・統編 "+esc(c.tax):""}</span><span class="badge">${esc(c.avail)}</span></div>
     <p style="margin:0">${esc(c.intro)}</p>
@@ -442,6 +450,7 @@ function openCrew(id){
   const close=()=>$("#overlay").innerHTML="";
   $("#close").onclick=close; $("#bg").onclick=e=>{if(e.target.id==="bg")close()};
   document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k)}});
+  $("#delCrew")&&($("#delCrew").onclick=e=>armDelete(e.currentTarget,()=>{delItem("crew",id);close();toast("已刪除「"+c.name+"」");route()}));
   $("#fav").onclick=()=>{state.favs=fav?state.favs.filter(x=>x!==id):[id,...state.favs];save();openCrew(id);toast(fav?"已取消收藏":"已加入收藏")};
   $("#unlock")&&($("#unlock").onclick=()=>{state.unlocked.push(id);save();openCrew(id);toast("已解鎖聯絡方式")});
   $("#toLogin")&&($("#toLogin").onclick=()=>{state.after=(location.hash||"#search").slice(1)});
@@ -507,24 +516,28 @@ function viewLogin(){
     <div class="roleseg" role="radiogroup" aria-label="身分">
       <label><input type="radio" name="role" value="owner" checked>我是業主<small>找工班、發布需求</small></label>
       <label><input type="radio" name="role" value="crew">我是工班<small>接案、建立工班檔案</small></label>
+      <label><input type="radio" name="role" value="admin">管理員<small>平台管理、刪除資料</small></label>
     </div>
+    <label class="f" id="pwRow" hidden>管理員密碼<input id="lPw" type="password" autocomplete="current-password" placeholder="管理員密碼"></label>
     <label class="f">稱呼<input id="lName" placeholder="例如：陳先生"></label>
     <label class="f">手機號碼<input id="lPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" data-digits></label>
     <button class="btn ghost" type="button" id="sendCode">傳送驗證碼</button>
     <label class="f" id="codeRow" hidden>簡訊驗證碼<input id="lCode" inputmode="numeric" maxlength="6" placeholder="6 位數字"></label>
     <p class="note" id="lErr" style="color:var(--warn)" hidden></p>
     <button class="btn" type="submit">登入</button>
-    <p class="note" style="margin:0">原型不會真的發簡訊，按「傳送驗證碼」後輸入任意 6 位數字即可。</p>
+    <p class="note" style="margin:0">原型不會真的發簡訊，按「傳送驗證碼」後輸入任意 6 位數字即可。管理員測試密碼：1998admin。</p>
   </form>`;
   const err=m=>{$("#lErr").hidden=false;$("#lErr").textContent=m};
+  $("#lf").querySelectorAll('input[name="role"]').forEach(i=>i.onchange=()=>{$("#pwRow").hidden=i.value!=="admin"||!i.checked});
   $("#sendCode").onclick=()=>{if(!/^09\d{8}$/.test($("#lPhone").value.trim()))return err("請輸入 10 位數手機號碼，例如 0912345678");$("#codeRow").hidden=false;$("#lErr").hidden=true;$("#sendCode").textContent="重新傳送";toast("驗證碼已傳送（模擬）");$("#lCode").focus()};
   $("#lf").onsubmit=e=>{e.preventDefault();
     const role=e.target.querySelector('input[name="role"]:checked').value,name=$("#lName").value.trim(),phone=$("#lPhone").value.trim();
     if(!name)return err("請填寫稱呼");
     if(!/^09\d{8}$/.test(phone))return err("請輸入 10 位數手機號碼，例如 0912345678");
     if(!/^\d{6}$/.test($("#lCode").value.trim()))return err("請先傳送並輸入 6 位數驗證碼");
+    if(role==="admin"&&$("#lPw").value!=="1998admin")return err("管理員密碼錯誤");
     state.user={role,name,phone};state.seen=false;save();toast("登入成功，歡迎 "+name);
-    const go=state.after||"me";state.after="notify";location.hash=go;};
+    const go=role==="admin"?"admin":(state.after||"me");state.after="notify";location.hash=go;};
 }
 
 /* ===== 關於我 ===== */
@@ -545,7 +558,7 @@ function viewMe(){
   bar("關於我");const u=state.user;
   const mine=state.myCrews[0];
   $("#app").innerHTML=`
-  <div class="mehead">${u?`<label class="av" title="更換大頭貼">${u.photo?`<img src="${u.photo}" alt="我的大頭貼">`:HELMET}<input type="file" id="mePhoto" accept="image/*" aria-label="更換大頭貼"><span class="cam">＋</span></label>`:`<div class="av">${HELMET}</div>`}${u?`<div class="who">${esc(u.name)}<small>${u.role==="crew"?"工班":"業主"}・${esc(PLANS.find(p=>p.id===state.plan).name)}・${esc(u.phone)}</small></div>`:`<a href="#login" id="ml">登入/新會員註冊 ›</a>`}</div>
+  <div class="mehead">${u?`<label class="av" title="更換大頭貼">${u.photo?`<img src="${u.photo}" alt="我的大頭貼">`:HELMET}<input type="file" id="mePhoto" accept="image/*" aria-label="更換大頭貼"><span class="cam">＋</span></label>`:`<div class="av">${HELMET}</div>`}${u?`<div class="who">${esc(u.name)}<small>${ROLE[u.role]}・${esc(PLANS.find(p=>p.id===state.plan).name)}・${esc(u.phone)}</small></div>`:`<a href="#login" id="ml">登入/新會員註冊 ›</a>`}</div>
   <div class="quickgrid">
     <a href="#me-contacts">${MI.contacts}聯絡紀錄</a>
     <a href="#me-jobs">${MI.myjobs}我的需求</a>
@@ -553,6 +566,7 @@ function viewMe(){
     <a href="#notify" id="qsub">${MI.subs}訂閱條件</a>
   </div>
   <div class="menu">
+    ${isAdmin()?`<a href="#admin"><span class="ic" style="background:#d6453d">${MI.lock}</span><span class="t">管理後台<small>管理工班、工程需求與專業項目</small></span><span class="chev">›</span></a>`:""}
     <a href="#me-crew"><span class="ic" style="background:#f6b512">${MI.file}</span><span class="t">我的工班檔案<small>${mine?esc(mine.name):"工班免費註冊、登記區域與專業項目"}</small></span><span class="chev">›</span></a>
     <a href="#me-works"><span class="ic" style="background:#2fb5a8">${MI.photo}</span><span class="t">施工實績與評價<small>上傳作品、查看業主評價</small></span><span class="chev">›</span></a>
     <a href="#plans"><span class="ic" style="background:#ef6c00">${MI.crown}</span><span class="t">會員方案<small>${esc(PLANS.find(p=>p.id===state.plan).name)}</small></span><span class="chev">›</span></a>
@@ -691,6 +705,7 @@ function jobCard(j){const mine=j.id.startsWith("m"),show=state.plan==="crew"||mi
     <div class="budget">預算 ${esc(j.budget)}</div>
     <div class="contact"><div class="row"><span>${esc(j.owner)}</span><span class="${show?"":"locked"}">${show?esc(j.phone):"09xx-xxx-xxx"}</span></div></div>
     ${show?"":`<a class="note" href="#plans">升級「工班進階會員」即可查看業主聯絡方式</a>`}
+    ${isAdmin()||mine?`<button class="btn sm ghost" data-deljob="${j.id}" style="justify-self:start">刪除這筆需求</button>`:""}
   </div>`}
 function viewJobs(){
   bar("找工作");const g=state.jf;
@@ -755,11 +770,34 @@ function viewPlans(){
   document.querySelectorAll("[data-plan]").forEach(b=>b.onclick=()=>{state.plan=b.dataset.plan;save();viewPlans();toast("已切換為「"+PLANS.find(p=>p.id===state.plan).name+"」")});
 }
 
-const ROUTES={search:viewSearch,jobs:viewJobs,notify:viewNotify,plans:viewPlans,me:viewMe,login:viewLogin,"me-crew":viewRegister,"me-contacts":viewMeContacts,"me-favs":viewMeFavs,"me-jobs":viewMeJobs,"me-works":viewMeWorks,"me-privacy":viewMePrivacy,"me-help":viewMeHelp};
+function viewAdmin(){
+  bar("管理後台","me");
+  if(!isAdmin()){$("#app").innerHTML=`<div class="gate"><div>需要管理員權限</div><div>請用管理員身分登入</div><a class="btn outline" href="#login">管理員登入</a></div>`;return}
+  const t=state.atab||"crews";
+  const rows={
+    crews:allCrews().map(c=>({id:c.id,kind:"crew",title:c.name,sub:`${kindOf(c)}・${c.cities.join("、")}・${c.trades.join("、")}`})),
+    jobs:allJobs().map(j=>({id:j.id,kind:"job",title:j.title,sub:`${j.city}${j.dist||""}・${j.owner}・${j.trades.join("、")}`})),
+    trades:state.customTrades.map(v=>({id:v,kind:"trade",title:v,sub:"使用者自訂的專業項目"}))}[t];
+  const nDel=state.deleted.length;
+  $("#app").innerHTML=`
+  <div class="kpi"><div><b>${allCrews().length}</b><span>工班</span></div><div><b>${allJobs().length}</b><span>工程需求</span></div><div><b>${state.customTrades.length}</b><span>自訂項目</span></div></div>
+  <div class="seg" role="tablist">${[["crews","工班"],["jobs","工程需求"],["trades","自訂項目"]].map(([k,l])=>`<button role="tab" data-at="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
+  <label class="f" style="margin-bottom:10px">搜尋<input id="aQ" placeholder="輸入名稱或地區"></label>
+  <div class="nlist" id="aList">${rows.length?rows.map(r=>`<div class="subrow" data-q="${esc(r.title+r.sub)}"><div class="body"><b>${esc(r.title)}</b><div class="sub">${esc(r.sub)}</div></div>${r.kind!=="trade"?`<button class="btn sm ghost" data-view="${r.kind}:${esc(r.id)}">查看</button>`:""}<button class="btn sm ghost" data-adel="${r.kind}:${esc(r.id)}">刪除</button></div>`).join(""):`<div class="subrow"><span class="note">目前沒有資料。</span></div>`}</div>
+  ${nDel?`<button class="btn ghost full" id="restore" style="margin-top:12px">還原已刪除的範例資料（${nDel} 筆）</button>`:""}
+  <p class="note">原型的管理員只在這台裝置有效。正式版會由伺服器控管權限，並保留刪除紀錄。</p>`;
+  document.querySelectorAll("[data-at]").forEach(b=>b.onclick=()=>{state.atab=b.dataset.at;viewAdmin()});
+  $("#aQ").oninput=e=>{const k=e.target.value.trim();document.querySelectorAll("#aList [data-q]").forEach(r=>r.hidden=k&&!r.dataset.q.includes(k))};
+  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{const [k,id]=b.dataset.view.split(":");if(k==="crew")openCrew(id);else{state.jf={...state.jf,city:"",dist:"",trade:"",kw:allJobs().find(j=>j.id===id).title};store.set("jf",state.jf);location.hash="jobs"}});
+  document.querySelectorAll("[data-adel]").forEach(b=>b.onclick=()=>armDelete(b,()=>{const [k,id]=b.dataset.adel.split(":");
+    if(k==="trade"){state.customTrades=state.customTrades.filter(x=>x!==id);save()}else delItem(k,id);toast("已刪除");viewAdmin()}));
+  $("#restore")&&($("#restore").onclick=()=>{state.deleted=[];save();toast("已還原範例資料");viewAdmin()});
+}
+const ROUTES={admin:viewAdmin,search:viewSearch,jobs:viewJobs,notify:viewNotify,plans:viewPlans,me:viewMe,login:viewLogin,"me-crew":viewRegister,"me-contacts":viewMeContacts,"me-favs":viewMeFavs,"me-jobs":viewMeJobs,"me-works":viewMeWorks,"me-privacy":viewMePrivacy,"me-help":viewMeHelp};
 function route(){
   const v=(location.hash||"#search").slice(1); const cur=ROUTES[v]?v:"search";
   $("#overlay").innerHTML="";
-  const tab=cur.startsWith("me")||cur==="login"?"me":cur;
+  const tab=cur.startsWith("me")||cur==="login"||cur==="admin"?"me":cur;
   ROUTES[cur](); renderTabs(tab);
   window.scrollTo(0,0);
 }
@@ -767,6 +805,8 @@ function route(){
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
 let lastTap=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTap<300&&!e.target.closest("input,textarea,select"))e.preventDefault();lastTap=n},{passive:false});
 document.addEventListener("input",e=>{const t=e.target;if(t.matches&&t.matches("[data-digits]")){const v=t.value.replace(/\D/g,"");if(v!==t.value)t.value=v}});
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-deljob]");if(!b)return;const id=b.dataset.deljob;
+  armDelete(b,()=>{delItem("job",id);toast("已刪除工程需求");route()})});
 window.addEventListener("hashchange",route); route();
 </script>
 

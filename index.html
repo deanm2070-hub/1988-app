@@ -236,6 +236,11 @@ legend{font-size:12px;color:var(--muted);font-weight:500;padding:0 4px}
 .roleseg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .roleseg label{position:relative;border:1.5px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;cursor:pointer;font-weight:700}
 .ver{text-align:center;font-size:12px;color:var(--muted);margin:18px 0 0;font-variant-numeric:tabular-nums}
+.follow{flex:none;font:inherit;font-size:13px;font-weight:700;border:1.5px solid var(--orange);color:var(--orange);background:transparent;border-radius:99px;padding:3px 10px;cursor:pointer;white-space:nowrap}
+.follow.on{background:var(--orange);color:var(--on-orange)}
+.job-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.job-head h3{min-width:0}
+.seg2{grid-template-columns:1fr 1fr}
 .btn.danger{background:#d6453d;color:#fff;border-color:#d6453d}
 .subrow[hidden]{display:none}
 .roleseg label small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
@@ -329,11 +334,12 @@ const ICON={
   search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18v-3a4 4 0 0 1 4-4h0"/><path d="M6 9.5a6 6 0 0 1 12 0"/><path d="M5 9.5h14"/><path d="M12 3.5v2"/><circle cx="16.5" cy="16.5" r="3.5"/><path d="m21 21-2-2"/></svg>',
   jobs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5A1.5 1.5 0 0 1 10 4h4a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="M3 12.5h18"/></svg>',
   notify:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M3.5 8.5a9 9 0 0 1 2.5-4M20.5 8.5a9 9 0 0 0-2.5-4"/></svg>',
+  follow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"/></svg>',
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.20.0",APP_UPDATED="2026/11/28";
-const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["plans","方案"],["me","關於我"]];
+const APP_VERSION="0.21.0",APP_UPDATED="2026/11/28";
+const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const PLANS=[
   {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},
   {id:"owner",name:"業主進階會員",price:299,unit:"/ 月",who:"業主、設計師、統包",perks:["無限解鎖工班電話與 LINE","發布工程需求不限則數","訂閱條件不限組數"]},
@@ -341,7 +347,7 @@ const PLANS=[
 ];
 // 範例通知（非真實資料）
 const N_CREW={
-  contact:[["吳小姐","解鎖了你的電話，想詢問「浴室全翻修」報價","新北市中和區","10 分鐘前",true],["某室內設計","收藏了你的工班，並傳送合作邀請","台北市大安區","2 小時前",true],["鄭先生","查看了你的 LINE ID","台南市永康區","昨天",false]],
+  contact:[["吳小姐","解鎖了你的電話，想詢問「浴室全翻修」報價","新北市中和區","10 分鐘前",true],["某室內設計","關注了你的工班，並傳送合作邀請","台北市大安區","2 小時前",true],["鄭先生","查看了你的 LINE ID","台南市永康區","昨天",false]],
   viewers:[["王先生","業主","新北市板橋區","5 分鐘前"],["林小姐","業主","台北市信義區","1 小時前"],["某統包公司","統包","桃園市中壢區","3 小時前"],["張先生","業主","新北市永和區","昨天"],["某設計工作室","設計師","台北市中山區","昨天"],["李小姐","業主","基隆市仁愛區","2 天前"]]};
 const N_OWNER={
   contact:[["阿德泥作工程行","回覆了你的工程需求「30 年公寓浴室全翻修」","泥作・磁磚・防水","15 分鐘前",true],["彩虹油漆","對你的需求表示有興趣，可於下週到場估價","油漆・防水","3 小時前",true],["宏昌水電","查看了你的聯絡電話","水電・冷氣空調","昨天",false]],
@@ -350,10 +356,10 @@ const N_OWNER={
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let state={plan:store.get("plan","free"),unlocked:store.get("unlocked",[]),myCrews:store.get("myCrews2",[]),myJobs:store.get("myJobs2",[]),
   f:Object.assign({city:"",dist:"",trade:"",kw:"",verified:false,sort:"top"},store.get("filters2",{})),
-  user:store.get("user",null),deleted:store.get("deleted",[]),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
+  user:store.get("user",null),jfavs:store.get("jfavs",[]),deleted:store.get("deleted",[]),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
   priv:Object.assign({showPhone:true,hideViews:false,pushNew:true},store.get("priv",{})),ntab:"contact",after:"notify"};
 if(!state.subs)state.subs=[{city:"新北市",dist:"",trade:"泥作"},{city:"台北市",dist:"大安區",trade:""}];
-const save=()=>{["deleted","customTrades","plan","unlocked","favs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
+const save=()=>{["deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
 const allCrews=()=>[...state.myCrews,...SAMPLE_CREWS].filter(c=>!state.deleted.includes(c.id));
@@ -422,22 +428,24 @@ function drawList(){
   $("#emptySub")&&($("#emptySub").onclick=e=>{e.preventDefault();addSub({city:f.city,dist:f.dist,trade:f.trade})});
   bindCards();
 }
-function bindCards(){document.querySelectorAll("[data-crew]").forEach(b=>b.addEventListener("click",()=>openCrew(b.dataset.crew)))}
+function bindCards(){document.querySelectorAll("[data-crew]").forEach(b=>{b.addEventListener("click",e=>{if(e.target.closest("[data-follow]"))return;openCrew(b.dataset.crew)});b.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target===b){e.preventDefault();openCrew(b.dataset.crew)}})})}
+function toggleFollow(kind,id){const k=kind==="crew"?"favs":"jfavs",on=state[k].includes(id);state[k]=on?state[k].filter(x=>x!==id):[id,...state[k]];save();toast(on?"已取消關注":"已加入關注，可在「關注」查看");return !on}
 function card(c){
   const rt=rating(c);
-  return `<button class="card" data-crew="${c.id}">
+  const on=state.favs.includes(c.id);
+  return `<div class="card" data-crew="${c.id}" role="button" tabindex="0">
     <div class="card-head">${av(c)}
-      <div class="card-title"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.cities.join("、"))}</div></div>${lg(c)}${state.favs.includes(c.id)?'<span class="star" aria-label="已收藏">★</span>':""}</div>
+      <div class="card-title"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.cities.join("、"))}</div></div>${lg(c)}<button type="button" class="follow${on?" on":""}" data-follow="crew:${c.id}" aria-pressed="${on}">${on?"♥ 已關注":"♡ 關注"}</button></div>
     <div class="badges">${c.top?'<span class="badge top">置頂</span>':""}${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}</span>${c.id.startsWith("m")?'<span class="badge mine">我的工班</span>':""}<span class="badge">${esc(c.avail)}</span></div>
     <div class="chips">${c.trades.map(t=>`<span class="chip trade">${esc(t)}</span>`).join("")}${c.skills.slice(0,3).map(s=>`<span class="chip">${esc(s)}</span>`).join("")}</div>
     <div class="stats"><span><span class="star">★</span> <b>${rt?rt.toFixed(1):"新"}</b>${c.reviews.length?`（${c.reviews.length}）`:""}</span><span>年資 <b>${c.years}</b> 年</span><span>實績 <b>${c.works.length}</b> 件</span></div>
-  </button>`;
+  </div>`;
 }
 function openCrew(id){
   const c=allCrews().find(x=>x.id===id); if(!c)return;
   const see=canSee(id), left=state.plan==="free"&&state.unlocked.length<1, rt=rating(c), fav=state.favs.includes(id);
   $("#overlay").innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
-    <div class="sheet-top"><button class="btn sm ghost" id="fav">${fav?"★ 已收藏":"☆ 收藏"}</button><span style="display:flex;gap:8px">${isAdmin()||id.startsWith("m")?`<button class="btn sm ghost" id="delCrew">刪除</button>`:""}<button class="btn sm ghost" id="close">關閉</button></span></div>
+    <div class="sheet-top"><button class="btn sm ghost follow${fav?" on":""}" id="fav">${fav?"♥ 已關注":"♡ 關注"}</button><span style="display:flex;gap:8px">${isAdmin()||id.startsWith("m")?`<button class="btn sm ghost" id="delCrew">刪除</button>`:""}<button class="btn sm ghost" id="close">關閉</button></span></div>
     <div class="card-head">${av(c)}<div class="card-title"><h2>${esc(c.name)}</h2><div class="sub">負責人 ${esc(c.boss)}・<span class="star">★</span> ${rt?rt.toFixed(1):"尚無評價"}・年資 ${c.years} 年</div></div>${lg(c)}</div>
     <div class="badges">${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}${c.tax?"・統編 "+esc(c.tax):""}</span><span class="badge">${esc(c.avail)}</span></div>
     <p style="margin:0">${esc(c.intro)}</p>
@@ -460,7 +468,7 @@ function openCrew(id){
   $("#close").onclick=close; $("#bg").onclick=e=>{if(e.target.id==="bg")close()};
   document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k)}});
   $("#delCrew")&&($("#delCrew").onclick=e=>armDelete(e.currentTarget,()=>{delItem("crew",id);close();toast("已刪除「"+c.name+"」");route()}));
-  $("#fav").onclick=()=>{state.favs=fav?state.favs.filter(x=>x!==id):[id,...state.favs];save();openCrew(id);toast(fav?"已取消收藏":"已加入收藏")};
+  $("#fav").onclick=()=>{toggleFollow("crew",id);openCrew(id);const v=(location.hash||"#search").slice(1);if(v==="follow"||v==="search")route()};
   $("#unlock")&&($("#unlock").onclick=()=>{state.unlocked.push(id);save();openCrew(id);toast("已解鎖聯絡方式")});
   $("#toLogin")&&($("#toLogin").onclick=()=>{state.after=(location.hash||"#search").slice(1)});
   $("#copy")&&($("#copy").onclick=()=>{navigator.clipboard?.writeText(c.phone).then(()=>toast("已複製電話"),()=>toast("無法複製，請長按號碼選取"))});
@@ -571,7 +579,7 @@ function viewMe(){
   <div class="quickgrid">
     <a href="#me-contacts">${MI.contacts}聯絡紀錄</a>
     <a href="#me-jobs">${MI.myjobs}我的需求</a>
-    <a href="#me-favs">${MI.favs}收藏工班</a>
+    <a href="#plans">${MI.crown.replace('fill="currentColor"','fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"')}會員方案</a>
     <a href="#notify" id="qsub">${MI.subs}訂閱條件</a>
   </div>
   <div class="menu">
@@ -710,7 +718,7 @@ function viewRegister(){
 /* ===== 找工作 ===== */
 function jobCard(j){const mine=j.id.startsWith("m"),show=state.plan==="crew"||mine;return `<div class="job">
     <div class="badges"><span class="badge">${esc(j.city)}${esc(j.dist||"")}</span><span class="badge">開工：${esc(j.start)}</span>${mine?'<span class="badge mine">我發布的</span>':'<span class="badge">範例</span>'}</div>
-    <h3>${esc(j.title)}</h3>
+    <div class="job-head"><h3>${esc(j.title)}</h3><button type="button" class="follow${state.jfavs.includes(j.id)?" on":""}" data-follow="job:${j.id}" aria-pressed="${state.jfavs.includes(j.id)}">${state.jfavs.includes(j.id)?"♥ 已關注":"♡ 關注"}</button></div>
     <div class="chips">${j.trades.map(t=>`<span class="chip trade">${esc(t)}</span>`).join("")}</div>
     <p class="sub" style="margin:0">${esc(j.desc)}</p>
     <div class="budget">預算 ${esc(j.budget)}</div>
@@ -768,7 +776,7 @@ function viewJobs(){
 
 /* ===== 方案 ===== */
 function viewPlans(){
-  bar("會員方案");
+  bar("會員方案","me");
   $("#app").innerHTML=`
   <p class="lede">免費基本會員就能使用；進階會員提供更多曝光、聯繫與接案功能。價格為暫定。</p>
   <div class="plans">${PLANS.map(p=>`<div class="plan${p.id===state.plan?" cur":""}">
@@ -804,11 +812,22 @@ function viewAdmin(){
     if(k==="trade"){state.customTrades=state.customTrades.filter(x=>x!==id);save()}else delItem(k,id);toast("已刪除");viewAdmin()}));
   $("#restore")&&($("#restore").onclick=()=>{state.deleted=[];save();toast("已還原範例資料");viewAdmin()});
 }
-const ROUTES={admin:viewAdmin,search:viewSearch,jobs:viewJobs,notify:viewNotify,plans:viewPlans,me:viewMe,login:viewLogin,"me-crew":viewRegister,"me-contacts":viewMeContacts,"me-favs":viewMeFavs,"me-jobs":viewMeJobs,"me-works":viewMeWorks,"me-privacy":viewMePrivacy,"me-help":viewMeHelp};
+function viewFollow(){
+  bar("關注");const t=state.ftab||"crews";
+  const crews=allCrews().filter(c=>state.favs.includes(c.id)),jobs=allJobs().filter(j=>state.jfavs.includes(j.id));
+  $("#app").innerHTML=`
+  <div class="seg seg2" role="tablist">${[["crews",`關注的工班（${crews.length}）`],["jobs",`關注的案件（${jobs.length}）`]].map(([k,l])=>`<button role="tab" data-ft="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
+  <div class="list">${t==="crews"
+    ?(crews.length?crews.map(card).join(""):`<div class="empty">還沒有關注的工班。<br>在<a href="#search">找工班</a>按「♡ 關注」，喜歡的工班就會收在這裡。</div>`)
+    :(jobs.length?jobs.map(jobCard).join(""):`<div class="empty">還沒有關注的案件。<br>在<a href="#jobs">找工作</a>按「♡ 關注」，想接的案子就會收在這裡。</div>`)}</div>`;
+  document.querySelectorAll("[data-ft]").forEach(b=>b.onclick=()=>{state.ftab=b.dataset.ft;viewFollow()});
+  bindCards();
+}
+const ROUTES={follow:viewFollow,admin:viewAdmin,search:viewSearch,jobs:viewJobs,notify:viewNotify,plans:viewPlans,me:viewMe,login:viewLogin,"me-crew":viewRegister,"me-contacts":viewMeContacts,"me-favs":viewMeFavs,"me-jobs":viewMeJobs,"me-works":viewMeWorks,"me-privacy":viewMePrivacy,"me-help":viewMeHelp};
 function route(){
   const v=(location.hash||"#search").slice(1); const cur=ROUTES[v]?v:"search";
   $("#overlay").innerHTML="";
-  const tab=cur.startsWith("me")||cur==="login"||cur==="admin"?"me":cur;
+  const tab=cur.startsWith("me")||cur==="login"||cur==="admin"||cur==="plans"?"me":cur;
   ROUTES[cur](); renderTabs(tab);
   if(slideDir&&!matchMedia("(prefers-reduced-motion: reduce)").matches){const m=$("#app");m.animate([{transform:`translateX(${slideDir*40}px)`,opacity:.4},{transform:"none",opacity:1}],{duration:180,easing:"ease-out"})}slideDir=0;
   window.scrollTo(0,0);
@@ -824,10 +843,14 @@ document.addEventListener("touchstart",e=>{if(e.touches.length!==1||$("#overlay"
   sw={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}},{passive:true});
 document.addEventListener("touchend",e=>{if(!sw)return;const c=e.changedTouches[0],dx=c.clientX-sw.x,dy=c.clientY-sw.y,dt=Date.now()-sw.t;sw=null;
   if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2||dt>700)return;
-  const v=(location.hash||"#search").slice(1),cur=v.startsWith("me")||v==="login"||v==="admin"?"me":v;
+  const v=(location.hash||"#search").slice(1),cur=v.startsWith("me")||v==="login"||v==="admin"||v==="plans"?"me":v;
   const i=TABS.findIndex(x=>x[0]===cur);if(i<0)return;const j=i+(dx<0?1:-1);if(j<0||j>=TABS.length)return;
   slideDir=dx<0?1:-1;location.hash=TABS[j][0]},{passive:true});
 let slideDir=0;
+document.addEventListener("click",e=>{const f=e.target.closest&&e.target.closest("[data-follow]");if(!f)return;e.stopPropagation();
+  const [k,id]=f.dataset.follow.split(":");const on=toggleFollow(k,id);
+  if((location.hash||"").slice(1)==="follow"){route();return}
+  f.classList.toggle("on",on);f.setAttribute("aria-pressed",on);f.textContent=on?"♥ 已關注":"♡ 關注"});
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-deljob]");if(!b)return;const id=b.dataset.deljob;
   armDelete(b,()=>{delItem("job",id);toast("已刪除工程需求");route()})});
 window.addEventListener("hashchange",route); route();

@@ -1,9 +1,14 @@
-// 離線快取：先用網路，失敗時改用快取
-const CACHE = "1998-v5";
-const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./logo.jpg", "./icons/icon-192.png", "./icons/icon-512.png"];
-self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });
+// 1998 離線快取：一律先抓最新版（不使用瀏覽器快取），沒網路時才用離線版本
+const CACHE = "1998-v6";
+const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
+self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: "reload" }))))); self.skipWaiting(); });
+self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); if (new URL(e.request.url).origin === location.origin) caches.open(CACHE).then(c => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request).then(m => m || caches.match("./index.html"))));
+  const req = e.request;
+  if (req.method !== "GET") return;
+  const same = new URL(req.url).origin === location.origin;
+  e.respondWith(fetch(same ? new Request(req, { cache: "no-store" }) : req).then(r => {
+    if (same && r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
+    return r;
+  }).catch(() => caches.match(req).then(m => m || caches.match("./index.html"))));
 });

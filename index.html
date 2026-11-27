@@ -235,6 +235,22 @@ legend{font-size:12px;color:var(--muted);font-weight:500;padding:0 4px}
 .job{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:6px}
 .job .budget{font-family:var(--f-mono);font-size:13px}
 .job a.note{color:var(--orange)}
+body.locked .appbar,body.locked .tabbar{display:none}
+body.locked #app{padding-bottom:32px}
+.auth{max-width:440px;margin:0 auto;padding-top:calc(28px + env(safe-area-inset-top,0px))}
+.auth-brand{text-align:center;margin:8px 0 22px}
+.auth-logo{font-size:44px;font-weight:900;font-style:italic;letter-spacing:.5px;color:var(--fg);line-height:1}
+.auth-logo .one{color:var(--orange)}
+.auth-slogan{margin-top:8px;color:var(--muted);font-size:14px;letter-spacing:2px}
+.seg2{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg2 button{font:inherit;font-weight:700;border:0;background:transparent;color:var(--muted);padding:9px;border-radius:8px;cursor:pointer}
+.seg2 button[aria-selected="true"]{background:var(--orange);color:var(--on-orange)}
+.auth-foot{text-align:center;font-size:14px}.auth-foot a{color:var(--muted)}
+.steps{display:flex;gap:6px;font-size:12px}.steps span{flex:1;text-align:center;padding:5px 0;border-radius:99px;background:var(--bg);color:var(--muted);border:1px solid var(--line)}.steps span.on{border-color:var(--orange);color:var(--orange)}
+.rolepick{display:grid;gap:10px}
+.rolepick button{font:inherit;text-align:left;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;padding:14px 16px;cursor:pointer}
+.rolepick button b{display:block;font-size:17px}.rolepick button small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.rolepick button:active,.rolepick button:hover{border-color:var(--orange)}
 .roleseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .roleseg label{position:relative;border:1.5px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;cursor:pointer;font-weight:700}
 .ver{text-align:center;font-size:12px;color:var(--muted);margin:18px 0 0;font-variant-numeric:tabular-nums}
@@ -356,7 +372,7 @@ const ICON={
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.29.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="0.30.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const PLANS=[
   {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},
@@ -378,7 +394,7 @@ let state={plan:store.get("plan","free"),unlocked:store.get("unlocked",[]),myCre
   user:store.get("user",null),myReviews:store.get("myReviews",{}),jfavs:store.get("jfavs",[]),deleted:store.get("deleted",[]),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
   priv:Object.assign({showPhone:true,hideViews:false,pushNew:true},store.get("priv",{})),ntab:"contact",after:"notify"};
 if(!state.subs)state.subs=[{city:"新北市",dist:"",trade:"泥作"},{city:"台北市",dist:"大安區",trade:""}];
-const save=()=>{syncBadge();["myReviews","deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
+const save=()=>{syncBadge();if(typeof syncAccount==="function")syncAccount();["myReviews","deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
 const allCrews=()=>[...state.myCrews,...SAMPLE_CREWS].filter(c=>!state.deleted.includes(c.id));
@@ -589,37 +605,93 @@ function addSub(s){
 }
 
 /* ===== 登入 ===== */
+/* ===== 第一次進入：1 註冊/登入 → 2 選身分 → 3 依身分填資料 ===== */
+const pwHash=s=>{let h=5381;for(const ch of "1998:"+s)h=(h*33^ch.charCodeAt(0))>>>0;return h.toString(36)};
+const accounts=()=>store.get("accounts",{});
+const saveAcc=a=>store.set("accounts",a);
+function authShell(inner){
+  $("#app").innerHTML=`<div class="auth"><div class="auth-brand"><div class="auth-logo"><span class="one">1</span>998</div><div class="auth-slogan">找工班・找工作・更簡單</div></div>${inner}</div>`;
+}
 function viewLogin(){
-  bar("登入/註冊",state.after||"me");
-  $("#app").innerHTML=`
-  <form class="panel" id="lf" novalidate>
-    <div><h2>歡迎使用 1998</h2><p class="lede" style="margin:0">用手機號碼登入，沒有帳號會自動註冊。</p></div>
-    <div class="roleseg" role="radiogroup" aria-label="身分">
-      <label><input type="radio" name="role" value="owner" checked>我是業主<small>找工班、發布需求</small></label>
-      <label><input type="radio" name="role" value="crew">我是工班<small>接案、建立工班檔案</small></label>
-      <label><input type="radio" name="role" value="biz">營造／統包<small>找工班，也找案件</small></label>
-      <label><input type="radio" name="role" value="admin">管理員<small>平台管理、刪除資料</small></label>
-    </div>
-    <label class="f" id="pwRow" hidden>管理員密碼<input id="lPw" type="password" autocomplete="current-password" placeholder="管理員密碼"></label>
-    <label class="f">稱呼<input id="lName" placeholder="例如：陳先生"></label>
-    <label class="f">手機號碼<input id="lPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" data-digits></label>
-    <button class="btn ghost" type="button" id="sendCode">傳送驗證碼</button>
-    <label class="f" id="codeRow" hidden>簡訊驗證碼<input id="lCode" inputmode="numeric" maxlength="6" placeholder="6 位數字"></label>
+  const u=state.user;
+  if(u&&u.pending==="role")return viewPickRole();
+  if(u&&u.pending==="info")return viewOnboardInfo();
+  if(u){location.hash="search";return}
+  const mode=state.authMode||"login";
+  authShell(`<form class="panel" id="lf" novalidate>
+    <div class="seg2" role="tablist"><button type="button" role="tab" data-m="login" aria-selected="${mode==="login"}">登入</button><button type="button" role="tab" data-m="reg" aria-selected="${mode==="reg"}">註冊新帳號</button></div>
+    ${mode==="admin"?`<p class="lede" style="margin:0">管理員登入</p>`:`<label class="f">帳號（手機號碼）<input id="lPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" autocomplete="username" data-digits></label>`}
+    <label class="f">密碼<input id="lPw" type="password" autocomplete="${mode==="reg"?"new-password":"current-password"}" placeholder="${mode==="reg"?"至少 6 碼":"請輸入密碼"}"></label>
+    ${mode==="reg"?`<label class="f">確認密碼<input id="lPw2" type="password" autocomplete="new-password" placeholder="再輸入一次"></label>`:""}
     <p class="note" id="lErr" style="color:var(--warn)" hidden></p>
-    <button class="btn" type="submit">登入</button>
-    <p class="note" style="margin:0">原型不會真的發簡訊，按「傳送驗證碼」後輸入任意 6 位數字即可。管理員測試密碼：1998admin。</p>
-  </form>`;
+    <button class="btn" type="submit">${mode==="reg"?"下一步":"登入"}</button>
+    <div class="auth-foot">${mode==="admin"?`<a href="#" data-m="login">‹ 回一般登入</a>`:`<a href="#" data-m="admin">管理員登入</a>`}</div>
+  </form>
+  <p class="note" style="text-align:center;margin-top:12px">原型階段帳號只存在這台裝置。管理員測試密碼：1998admin</p>`);
   const err=m=>{$("#lErr").hidden=false;$("#lErr").textContent=m};
-  $("#lf").querySelectorAll('input[name="role"]').forEach(i=>i.onchange=()=>{$("#pwRow").hidden=i.value!=="admin"||!i.checked});
-  $("#sendCode").onclick=()=>{if(!/^09\d{8}$/.test($("#lPhone").value.trim()))return err("請輸入 10 位數手機號碼，例如 0912345678");$("#codeRow").hidden=false;$("#lErr").hidden=true;$("#sendCode").textContent="重新傳送";toast("驗證碼已傳送（模擬）");$("#lCode").focus()};
-  $("#lf").onsubmit=e=>{e.preventDefault();
-    const role=e.target.querySelector('input[name="role"]:checked').value,name=$("#lName").value.trim(),phone=$("#lPhone").value.trim();
-    if(!name)return err("請填寫稱呼");
-    if(!/^09\d{8}$/.test(phone))return err("請輸入 10 位數手機號碼，例如 0912345678");
-    if(!/^\d{6}$/.test($("#lCode").value.trim()))return err("請先傳送並輸入 6 位數驗證碼");
-    if(role==="admin"&&$("#lPw").value!=="1998admin")return err("管理員密碼錯誤");
-    state.user={role,name,phone};state.seen=false;save();toast("登入成功，歡迎 "+name);
-    const go=role==="admin"?"admin":(state.after||"me");state.after="notify";location.hash=go;};
+  $("#lf").querySelectorAll("[data-m]").forEach(b=>b.onclick=ev=>{ev.preventDefault();state.authMode=b.dataset.m;viewLogin()});
+  $("#lf").onsubmit=ev=>{ev.preventDefault();
+    const pw=$("#lPw").value;
+    if(mode==="admin"){if(pw!=="1998admin")return err("管理員密碼錯誤");state.user={role:"admin",name:"管理員",phone:""};state.seen=false;save();toast("管理員登入成功");location.hash="admin";return}
+    const phone=$("#lPhone").value.trim(),acc=accounts();
+    if(!/^09\d{8}$/.test(phone))return err("帳號請輸入 10 位數手機號碼，例如 0912345678");
+    if(mode==="reg"){
+      if(acc[phone])return err("這個手機號碼已經註冊過，請改用登入");
+      if(pw.length<6)return err("密碼至少 6 碼");
+      if(pw!==$("#lPw2").value)return err("兩次輸入的密碼不一樣");
+      acc[phone]={pw:pwHash(pw),created:Date.now()};saveAcc(acc);
+      state.user={phone,name:"",role:"",pending:"role"};state.seen=false;save();viewPickRole();return;
+    }
+    const a=acc[phone];
+    if(!a||a.pw!==pwHash(pw))return err("帳號或密碼錯誤");
+    state.user=a.user?{...a.user}:{phone,name:"",role:"",pending:"role"};state.seen=false;save();
+    if(state.user.pending)return viewLogin();
+    toast("登入成功，歡迎 "+state.user.name);location.hash="search";
+  };
+}
+function syncAccount(){const u=state.user;if(!u||!u.phone||u.role==="admin")return;const acc=accounts();if(acc[u.phone]){acc[u.phone].user={...u};saveAcc(acc)}}
+function viewPickRole(){
+  authShell(`<div class="panel">
+    <div class="steps"><span class="on">1 帳號</span><span class="on">2 選擇身分</span><span>3 基本資料</span></div>
+    <h2 style="margin:0">你是哪一種會員？</h2>
+    <div class="rolepick">
+      <button type="button" data-role="crew"><b>我是工班</b><small>個人師傅、工班、公司行號：接案、讓業主找到你</small></button>
+      <button type="button" data-role="owner"><b>我是業主</b><small>屋主、店家、物業：找工班、發布工程需求</small></button>
+      <button type="button" data-role="biz"><b>營造／統包</b><small>要找工班，也要找案子</small></button>
+    </div>
+    <div class="auth-foot"><a href="#" id="cancelReg">‹ 回登入</a></div>
+  </div>`);
+  document.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>{state.user.role=b.dataset.role;state.user.pending="info";save();viewOnboardInfo()});
+  $("#cancelReg").onclick=ev=>{ev.preventDefault();state.user=null;save();viewLogin()};
+}
+function viewOnboardInfo(){
+  const u=state.user;
+  if(u.role==="crew"){viewRegister(true);return}
+  const biz=u.role==="biz";
+  authShell(`<form class="panel" id="obf" novalidate>
+    <div class="steps"><span class="on">1 帳號</span><span class="on">2 選擇身分</span><span class="on">3 基本資料</span></div>
+    <h2 style="margin:0">${biz?"營造／統包基本資料":"業主基本資料"}</h2>
+    <div class="uploads" style="grid-template-columns:1fr"><label class="up"><input type="file" id="oPhoto" accept="image/*" aria-label="上傳大頭貼"><span class="pv round" id="pvO">🙂</span><b>大頭貼（選填）</b></label></div>
+    ${biz?`<label class="f">公司名稱<input id="oCo" placeholder="例如：築本營造有限公司"></label>
+    <label class="f">統一編號<input id="oTax" inputmode="numeric" maxlength="8" placeholder="8 位數字" data-digits></label>`:""}
+    <label class="f">${biz?"聯絡人":"稱呼"}<input id="oName" placeholder="例如：陳先生"></label>
+    <label class="f">手機<input value="${esc(u.phone)}" disabled></label>
+    <label class="f">LINE ID（選填）<input id="oLine" autocapitalize="off" autocorrect="off" placeholder="方便工班聯絡你"></label>
+    <label class="f">所在縣市<select id="oCity"><option value="">請選擇</option>${CITIES.map(c=>`<option>${c}</option>`).join("")}</select></label>
+    <p class="note" id="oErr" style="color:var(--warn)" hidden></p>
+    <button class="btn" type="submit">完成註冊，開始使用</button>
+    <div class="auth-foot"><a href="#" id="backRole">‹ 重選身分</a></div>
+  </form>`);
+  let photo="";
+  $("#oPhoto").onchange=ev=>imgToData(ev.target.files[0],320,d=>{photo=d;$("#pvO").innerHTML=`<img src="${d}" alt="大頭貼預覽">`});
+  $("#backRole").onclick=ev=>{ev.preventDefault();u.pending="role";save();viewPickRole()};
+  $("#obf").onsubmit=ev=>{ev.preventDefault();
+    const name=$("#oName").value.trim(),city=$("#oCity").value,co=biz?$("#oCo").value.trim():"",tax=biz?$("#oTax").value.trim():"";
+    const miss=[biz&&!co&&"公司名稱",biz&&!/^\d{8}$/.test(tax)&&"8 位數統一編號",!name&&(biz?"聯絡人":"稱呼"),!city&&"所在縣市"].filter(Boolean);
+    if(miss.length){$("#oErr").hidden=false;$("#oErr").textContent="請填寫："+miss.join("、");return}
+    Object.assign(u,{name:biz?co:name,contact:name,line:$("#oLine").value.trim(),city,tax,photo:photo||u.photo||""});delete u.pending;
+    state.f={...state.f,city,dist:""};save();toast("註冊完成，歡迎 "+u.name);location.hash="search";
+  };
 }
 
 /* ===== 關於我 ===== */
@@ -661,7 +733,7 @@ function viewMe(){
   $("#ml")&&($("#ml").onclick=()=>state.after="me");
   $("#mePhoto")&&($("#mePhoto").onchange=e=>imgToData(e.target.files[0],320,d=>{state.user.photo=d;state.myCrews.forEach(c=>{if(!c.photo)c.photo=d});save();viewMe();toast("已更新大頭貼")}));
   $("#qsub").onclick=()=>{state.ntab="subs"};
-  $("#logout")&&($("#logout").onclick=()=>{state.user=null;save();toast("已登出");viewMe();renderTabs("me")});
+  $("#logout")&&($("#logout").onclick=()=>{state.user=null;state.authMode="login";save();toast("已登出");route()});
 }
 function viewMeContacts(){
   bar("聯絡紀錄","me");
@@ -720,10 +792,10 @@ function bindMsel(root){root.querySelectorAll(".msel").forEach(box=>{const n=box
   q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(q.value.trim())pick(items[0])}else if(e.key==="Escape"){panel.hidden=true;q.blur()}});
   draw()})}
 const checked=(root,n)=>[...root.querySelectorAll(`input[name="${n}"]:checked, input[type="hidden"][name="${n}"]`)].map(i=>i.value);
-function viewRegister(){
+function viewRegister(onboard){
   bar("我的工班檔案","me");const u=state.user;
-  $("#app").innerHTML=`
-  ${state.myCrews.length?`<div class="list" style="margin-bottom:14px">${state.myCrews.map(card).join("")}</div><h2 style="margin-bottom:8px">再新增一個工班</h2>`:`<p class="lede">登記施工區域與專業項目，業主搜尋時就會看到你，也能接收附近的工程需求。</p>`}
+  $("#app").innerHTML=`${onboard?`<div class="auth-brand" style="margin-top:4px"><div class="auth-logo"><span class="one">1</span>998</div></div><div class="steps" style="margin-bottom:12px"><span class="on">1 帳號</span><span class="on">2 選擇身分</span><span class="on">3 工班資料</span></div>`:""}
+  ${!onboard&&state.myCrews.length?`<div class="list" style="margin-bottom:14px">${state.myCrews.map(card).join("")}</div><h2 style="margin-bottom:8px">再新增一個工班</h2>`:`<p class="lede">登記施工區域與專業項目，業主搜尋時就會看到你，也能接收附近的工程需求。</p>`}
   <form class="panel" id="regForm" novalidate>
     <div class="f">註冊身分
       <div class="kinds" role="radiogroup" aria-label="註冊身分">
@@ -751,7 +823,7 @@ function viewRegister(){
     <label class="f">接案狀態<select id="rAvail"><option>可接案</option><option>兩週後可排</option><option>本月已滿</option></select></label>
     <label class="f">工班介紹<textarea id="rIntro" placeholder="擅長的工程、證照、可配合條件（夜間施工、提供發票等）"></textarea></label>
     <p class="note" id="rErr" style="color:var(--warn)" hidden></p>
-    <button class="btn" type="submit">免費註冊工班</button>
+    <button class="btn" type="submit">${onboard?"完成註冊，開始使用":"免費註冊工班"}</button>${onboard?`<div class="auth-foot"><a href="#" id="backRole">‹ 重選身分</a></div>`:""}
     <p class="note" style="margin:0">原型階段資料只存在這支手機或這台電腦的瀏覽器裡。</p>
   </form>`;
   bindCards();
@@ -759,6 +831,7 @@ function viewRegister(){
   const KIND={"個人師傅":["師傅稱呼 / 接案名稱","例如：阿明師傅、阿明泥作"],"工班團隊":["工班名稱","例如：阿明泥作工班"],"公司行號":["公司名稱","例如：築本營造有限公司"]};
   const setKind=()=>{const k=fm.querySelector('input[name="kind"]:checked').value;$("#nameLbl").textContent=KIND[k][0];$("#rName").placeholder=KIND[k][1];$("#taxRow").hidden=k!=="公司行號"};
   fm.querySelectorAll('input[name="kind"]').forEach(i=>i.onchange=setKind);
+  $("#backRole")&&($("#backRole").onclick=ev=>{ev.preventDefault();state.user.pending="role";save();viewPickRole()});
   let photo=u&&u.photo||"",logo="";
   $("#rPhoto").onchange=e=>imgToData(e.target.files[0],320,d=>{photo=d;$("#pvPhoto").innerHTML=`<img src="${d}" alt="大頭貼預覽">`});
   $("#rLogo").onchange=e=>imgToData(e.target.files[0],400,d=>{logo=d;$("#pvLogo").innerHTML=`<img src="${d}" alt="LOGO 預覽">`});
@@ -777,6 +850,7 @@ function viewRegister(){
     if(dup){$("#rErr").hidden=false;$("#rErr").textContent=dup;$("#rErr").scrollIntoView({block:"center"});return}
     state.myCrews.unshift(c);
     if(!state.user)state.user={role:"crew",name:c.boss,phone:c.phone};
+    if(state.user.pending){state.user.name=c.boss;delete state.user.pending}
     if(photo&&!state.user.photo)state.user.photo=photo;
     toast("註冊完成，已出現在搜尋結果");
     state.f={...state.f,city:c.cities[0],dist:"",trade:c.trades[0],kw:"",verified:false}; save(); location.hash="search";
@@ -893,8 +967,11 @@ function viewFollow(){
 }
 const ROUTES={follow:viewFollow,admin:viewAdmin,search:viewSearch,jobs:viewJobs,notify:viewNotify,plans:viewPlans,me:viewMe,login:viewLogin,"me-crew":viewRegister,"me-contacts":viewMeContacts,"me-favs":viewMeFavs,"me-jobs":viewMeJobs,"me-works":viewMeWorks,"me-privacy":viewMePrivacy,"me-help":viewMeHelp};
 function route(){
-  const v=(location.hash||"#search").slice(1); const cur=ROUTES[v]?v:"search";
+  const v=(location.hash||"#search").slice(1); let cur=ROUTES[v]?v:"search";
   $("#overlay").innerHTML="";
+  const locked=!state.user||!!state.user.pending;document.body.classList.toggle("locked",locked);
+  if(locked){viewLogin();window.scrollTo(0,0);return}
+  if(cur==="login")cur="search";
   const tab=cur.startsWith("me")||cur==="login"||cur==="admin"||cur==="plans"?"me":cur;
   ROUTES[cur](); renderTabs(tab);
   if(slideDir&&!matchMedia("(prefers-reduced-motion: reduce)").matches){const m=$("#app");m.animate([{transform:`translateX(${slideDir*40}px)`,opacity:.4},{transform:"none",opacity:1}],{duration:180,easing:"ease-out"})}slideDir=0;
@@ -907,6 +984,7 @@ document.addEventListener("input",e=>{const t=e.target;if(t.matches&&t.matches("
 /* 左右滑動切換下方分頁：往左滑到下一個，往右滑回上一個 */
 let sw=null;
 document.addEventListener("touchstart",e=>{if(e.touches.length!==1||$("#overlay").innerHTML){sw=null;return}
+  if(document.body.classList.contains("locked")){sw=null;return}
   const t=e.target;if(t.closest&&t.closest("input,select,textarea,.opts,.quick,.works,.tags,.tabbar")){sw=null;return}
   sw={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}},{passive:true});
 document.addEventListener("touchend",e=>{if(!sw)return;const c=e.changedTouches[0],dx=c.clientX-sw.x,dy=c.clientY-sw.y,dt=Date.now()-sw.t;sw=null;

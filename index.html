@@ -356,7 +356,7 @@ const ICON={
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.27.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="0.28.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const PLANS=[
   {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},
@@ -468,7 +468,7 @@ function card(c){
   const on=state.favs.includes(c.id);
   return `<div class="card" data-crew="${c.id}" role="button" tabindex="0">
     <div class="card-head">${av(c)}
-      <div class="card-title"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.cities.join("、"))}</div></div>${lg(c)}<div class="card-rate">${rt?`<b>${rt.toFixed(1)}</b> `:""}${starsHtml(rt||0)}</div></div>
+      <div class="card-title"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.cities.join("、"))}</div></div>${lg(c)}<div class="card-rate">${rt?`<b>${rt.toFixed(1)}</b> `:""}${starsHtml(rt||4)}</div></div>
     <div class="badges">${c.top?'<span class="badge top">置頂</span>':""}${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}</span>${c.id.startsWith("m")?'<span class="badge mine">我的工班</span>':""}<span class="badge">${esc(c.avail)}</span></div>
     <div class="chips">${c.trades.map(t=>`<span class="chip trade">${esc(t)}</span>`).join("")}${c.skills.slice(0,3).map(s=>`<span class="chip">${esc(s)}</span>`).join("")}</div>
     <div class="stats"><span>年資 <b>${c.years}</b> 年</span><span>實績 <b>${c.works.length}</b> 件</span><button type="button" class="follow${on?" on":""}" data-follow="crew:${c.id}" aria-pressed="${on}">${on?"♥ 已關注":"♡ 關注"}</button></div>

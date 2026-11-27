@@ -241,6 +241,22 @@ legend{font-size:12px;color:var(--muted);font-weight:500;padding:0 4px}
 .job-head{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
 .job-head h3{min-width:0}
 .seg2{grid-template-columns:1fr 1fr}
+.stars{color:var(--line);letter-spacing:1px;white-space:nowrap}
+.stars .on{color:var(--star)}
+.stars .half{background:linear-gradient(90deg,var(--star) 50%,var(--line) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.rsum{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin:8px 0}
+.ravg{display:grid;justify-items:center;gap:2px}
+.ravg b{font-family:var(--f-display);font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.rbars{display:grid;gap:4px;min-width:0}
+.rbar{display:grid;grid-template-columns:12px 1fr 24px;gap:8px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums}
+.rbar i{display:block;height:8px;border-radius:4px;background:var(--surface2);overflow:hidden}
+.rbar em{display:block;height:100%;background:var(--star);border-radius:4px}
+.rform{display:grid;gap:8px;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.rform textarea{min-height:70px;background:var(--surface)}
+.rform .btn{justify-self:start}
+.pick{display:flex;gap:6px}
+.pick button{font-size:32px;line-height:1;background:none;border:0;color:var(--line);cursor:pointer;padding:0 2px}
+.pick button.on{color:var(--star)}
 .btn.danger{background:#d6453d;color:#fff;border-color:#d6453d}
 .subrow[hidden]{display:none}
 .roleseg label small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
@@ -338,7 +354,7 @@ const ICON={
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.23.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="0.24.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const PLANS=[
   {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},
@@ -357,10 +373,10 @@ const N_OWNER={
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let state={plan:store.get("plan","free"),unlocked:store.get("unlocked",[]),myCrews:store.get("myCrews2",[]),myJobs:store.get("myJobs2",[]),
   f:Object.assign({city:"",dist:"",trade:"",kw:"",verified:false,sort:"top"},store.get("filters2",{})),
-  user:store.get("user",null),jfavs:store.get("jfavs",[]),deleted:store.get("deleted",[]),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
+  user:store.get("user",null),myReviews:store.get("myReviews",{}),jfavs:store.get("jfavs",[]),deleted:store.get("deleted",[]),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
   priv:Object.assign({showPhone:true,hideViews:false,pushNew:true},store.get("priv",{})),ntab:"contact",after:"notify"};
 if(!state.subs)state.subs=[{city:"新北市",dist:"",trade:"泥作"},{city:"台北市",dist:"大安區",trade:""}];
-const save=()=>{["deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
+const save=()=>{["myReviews","deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
 const allCrews=()=>[...state.myCrews,...SAMPLE_CREWS].filter(c=>!state.deleted.includes(c.id));
@@ -374,7 +390,9 @@ function delItem(kind,id){if(id.startsWith("m")){if(kind==="crew")state.myCrews=
 // 兩段式刪除：第一次按變成「確認刪除」，3 秒內再按一次才刪
 function armDelete(btn,go){if(btn.dataset.armed){go();return}btn.dataset.armed="1";const t=btn.textContent;btn.textContent="再按一次確認刪除";btn.classList.add("danger");setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=t;btn.classList.remove("danger")}},3000)}
 const opts=(arr,sel,all)=>`<option value="">${all}</option>`+arr.map(x=>`<option${x===sel?" selected":""}>${x}</option>`).join("");
-const rating=c=>c.reviews.length?c.reviews.reduce((s,r)=>s+r[1],0)/c.reviews.length:0;
+const revs=c=>[...(state.myReviews[c.id]||[]),...c.reviews];
+const rating=c=>{const r=revs(c);return r.length?r.reduce((s,x)=>s+x[1],0)/r.length:0};
+const starsHtml=(n,size)=>`<span class="stars"${size?` style="font-size:${size}px"`:""} aria-label="${n.toFixed?n.toFixed(1):n} 顆星">${[1,2,3,4,5].map(i=>`<span class="${n>=i-0.25?"on":n>=i-0.75?"half":""}">★</span>`).join("")}</span>`;
 const serves=(c,city,dist)=>c.cities.includes(city)&&(!dist||!(c.dists[city]&&c.dists[city].length)||c.dists[city].includes(dist));
 const areaText=c=>c.cities.map(ct=>c.dists[ct]&&c.dists[ct].length?`${ct}（${c.dists[ct].join("、")}）`:`${ct} 全區`).join("；");
 const av=c=>`<div class="avatar">${c.photo?`<img src="${c.photo}" alt="">`:esc(c.name[0])}</div>`;
@@ -409,23 +427,25 @@ function viewSearch(){
     <label class="f">縣市<select id="fCity">${opts(CITIES,f.city,"全部縣市")}</select></label>
     <label class="f">行政區<select id="fDist"${f.city?"":" disabled"}>${opts(districtsOf(f.city),f.dist,f.city?"全區":"先選縣市")}</select></label>
     <label class="f">專業項目<select id="fTrade">${opts(allTrades(),f.trade,"全部項目")}</select></label>
-    <label class="f">排序<select id="fSort"><option value="top"${f.sort==="top"?" selected":""}>推薦</option><option value="rating"${f.sort==="rating"?" selected":""}>評價最高</option><option value="years"${f.sort==="years"?" selected":""}>年資最久</option></select></label>
+    <label class="f">排序<select id="fSort"><option value="top"${f.sort==="top"?" selected":""}>推薦</option><option value="rating"${f.sort==="rating"?" selected":""}>評價最高</option><option value="rcount"${f.sort==="rcount"?" selected":""}>評價最多</option><option value="years"${f.sort==="years"?" selected":""}>年資最久</option></select></label>
+    <label class="f">評價<select id="fRate"><option value="0">全部評價</option>${[["4.5","★ 4.5 以上"],["4","★ 4 以上"],["3","★ 3 以上"]].map(([v,l])=>`<option value="${v}"${String(f.rate||0)===v?" selected":""}>${l}</option>`).join("")}</select></label>
+    <label class="f">評價數<select id="fRc"><option value="0">不限</option>${[["1","至少 1 則"],["3","至少 3 則"],["10","至少 10 則"]].map(([v,l])=>`<option value="${v}"${String(f.rc||0)===v?" selected":""}>${l}</option>`).join("")}</select></label>
     <label class="f kw">關鍵字<input id="fKw" placeholder="例如：浴室翻新、氣密窗、夜間施工" value="${esc(f.kw)}"></label>
     <div class="chk" style="justify-content:space-between"><label class="chk"><input type="checkbox" id="fVer"${f.verified?" checked":""}>只看認證工班</label><button class="btn sm ghost" id="saveSub">＋ 訂閱這個條件</button></div>
   </div>
   <div class="meta-row"><span class="count" id="count"></span><span class="sample">＊範例工班，非真實資料</span></div>
   <div class="list" id="list"></div>`;
-  const upd=()=>{const city=$("#fCity").value;state.f={city,dist:city===f.city?$("#fDist").value:"",trade:$("#fTrade").value,kw:$("#fKw").value.trim(),verified:$("#fVer").checked,sort:$("#fSort").value};save();
+  const upd=()=>{const city=$("#fCity").value;state.f={city,dist:city===f.city?$("#fDist").value:"",trade:$("#fTrade").value,kw:$("#fKw").value.trim(),verified:$("#fVer").checked,sort:$("#fSort").value,rate:+$("#fRate").value,rc:+$("#fRc").value};save();
     if(city!==f.city){viewSearch();return} drawList()};
-  ["#fCity","#fDist","#fTrade","#fVer","#fSort"].forEach(s=>$(s).addEventListener("change",upd));
+  ["#fCity","#fDist","#fTrade","#fVer","#fSort","#fRate","#fRc"].forEach(s=>$(s).addEventListener("change",upd));
   $("#fKw").addEventListener("input",upd);
   $("#saveSub").onclick=()=>addSub({type:"crew",city:state.f.city,dist:state.f.dist,trade:state.f.trade});
   drawList();
 }
 function drawList(){
   const f=state.f, kw=f.kw.toLowerCase();
-  let r=allCrews().filter(c=>(!f.city||serves(c,f.city,f.dist))&&(!f.trade||c.trades.includes(f.trade))&&(!f.verified||c.verified)&&(!kw||(c.name+c.intro+c.trades.join("")+c.skills.join("")).toLowerCase().includes(kw)));
-  r.sort({top:(a,b)=>(b.top-a.top)||(rating(b)-rating(a)),rating:(a,b)=>rating(b)-rating(a),years:(a,b)=>b.years-a.years}[f.sort]);
+  let r=allCrews().filter(c=>(!f.city||serves(c,f.city,f.dist))&&(!f.trade||c.trades.includes(f.trade))&&(!f.verified||c.verified)&&(!f.rate||rating(c)>=f.rate)&&(!f.rc||revs(c).length>=f.rc)&&(!kw||(c.name+c.intro+c.trades.join("")+c.skills.join("")).toLowerCase().includes(kw)));
+  r.sort({top:(a,b)=>(b.top-a.top)||(rating(b)-rating(a)),rating:(a,b)=>rating(b)-rating(a)||revs(b).length-revs(a).length,rcount:(a,b)=>revs(b).length-revs(a).length,years:(a,b)=>b.years-a.years}[f.sort]);
   $("#count").textContent=`共 ${r.length} 組工班`;
   $("#list").innerHTML=r.length?r.map(card).join(""):`<div class="empty">這個條件下還沒有工班。<br>可以<a href="#" id="emptySub">訂閱這個條件</a>，有新工班加入時通知你。</div>`;
   $("#emptySub")&&($("#emptySub").onclick=e=>{e.preventDefault();addSub({type:"crew",city:f.city,dist:f.dist,trade:f.trade})});
@@ -441,7 +461,7 @@ function card(c){
       <div class="card-title"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.cities.join("、"))}</div></div>${lg(c)}<button type="button" class="follow${on?" on":""}" data-follow="crew:${c.id}" aria-pressed="${on}">${on?"♥ 已關注":"♡ 關注"}</button></div>
     <div class="badges">${c.top?'<span class="badge top">置頂</span>':""}${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}</span>${c.id.startsWith("m")?'<span class="badge mine">我的工班</span>':""}<span class="badge">${esc(c.avail)}</span></div>
     <div class="chips">${c.trades.map(t=>`<span class="chip trade">${esc(t)}</span>`).join("")}${c.skills.slice(0,3).map(s=>`<span class="chip">${esc(s)}</span>`).join("")}</div>
-    <div class="stats"><span><span class="star">★</span> <b>${rt?rt.toFixed(1):"新"}</b>${c.reviews.length?`（${c.reviews.length}）`:""}</span><span>年資 <b>${c.years}</b> 年</span><span>實績 <b>${c.works.length}</b> 件</span></div>
+    <div class="stats"><span>${rt?`<b>${rt.toFixed(1)}</b> ${starsHtml(rt)} <span>（${revs(c).length}）</span>`:"尚無評價"}</span><span>年資 <b>${c.years}</b> 年</span><span>實績 <b>${c.works.length}</b> 件</span></div>
   </div>`;
 }
 function openCrew(id){
@@ -456,8 +476,7 @@ function openCrew(id){
     <div><div class="sec-title">施工區域</div><p class="sub" style="margin:4px 0 0">${esc(areaText(c))}</p></div>
     <div><div class="sec-title"><span>施工實績</span><span>${c.works.length} 件</span></div>
       ${c.works.length?`<div class="works" style="margin-top:6px">${c.works.map((w,i)=>`<div class="work"><div class="ph" style="background:${PH[i%PH.length]}">${esc(w[0].slice(0,2))}</div><div class="cap">${esc(w[0])}<span>${esc(w[1])} 完工</span></div></div>`).join("")}</div>`:`<p class="note">尚未上傳施工實績。</p>`}</div>
-    <div><div class="sec-title"><span>業主評價</span><span>${c.reviews.length} 則</span></div>
-      ${c.reviews.length?`<div class="reviews" style="margin-top:6px">${c.reviews.map(r=>`<div class="review"><div class="who"><span>${esc(r[0])}</span><span class="star">${"★".repeat(r[1])}${"☆".repeat(5-r[1])}</span></div>${esc(r[2])}</div>`).join("")}</div>`:`<p class="note">還沒有評價。</p>`}</div>
+    <div id="revBox">${reviewBlock(c)}</div>
     <div class="contact">
       <div class="row"><span>電話</span><span class="${see?"":"locked"}">${see?esc(c.phone):"09xx-xxx-xxx"}</span></div>
       <div class="row"><span>LINE</span><span class="${see?"":"locked"}">${see?esc(c.line):"xxxxxxxx"}</span></div>
@@ -471,12 +490,40 @@ function openCrew(id){
   $("#close").onclick=close; $("#bg").onclick=e=>{if(e.target.id==="bg")close()};
   document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k)}});
   $("#delCrew")&&($("#delCrew").onclick=e=>armDelete(e.currentTarget,()=>{delItem("crew",id);close();toast("已刪除「"+c.name+"」");route()}));
+  bindReview(c);
   $("#fav").onclick=()=>{toggleFollow("crew",id);openCrew(id);const v=(location.hash||"#search").slice(1);if(v==="follow"||v==="search")route()};
   $("#unlock")&&($("#unlock").onclick=()=>{state.unlocked.push(id);save();openCrew(id);toast("已解鎖聯絡方式")});
   $("#toLogin")&&($("#toLogin").onclick=()=>{state.after=(location.hash||"#search").slice(1)});
   $("#copy")&&($("#copy").onclick=()=>{navigator.clipboard?.writeText(c.phone).then(()=>toast("已複製電話"),()=>toast("無法複製，請長按號碼選取"))});
   document.querySelectorAll('.sheet a').forEach(a=>a.addEventListener("click",close));
 }
+
+function reviewBlock(c){const r=revs(c),n=r.length,avg=rating(c),mine=state.user&&(state.myReviews[c.id]||[]).find(x=>x[4]===state.user.phone);
+  const dist=[5,4,3,2,1].map(k=>[k,r.filter(x=>x[1]===k).length]);
+  return `<div class="sec-title"><span>評價</span><span>${n} 則</span></div>
+  <div class="rsum">
+    <div class="ravg"><b>${n?avg.toFixed(1):"—"}</b>${starsHtml(avg,18)}<span class="sub">${n} 則評價</span></div>
+    <div class="rbars">${dist.map(([k,v])=>`<div class="rbar"><span>${k}</span><i><em style="width:${n?Math.round(v/n*100):0}%"></em></i><span class="sub">${v}</span></div>`).join("")}</div>
+  </div>
+  <div class="rform">
+    <div class="sub">${mine?"修改你的評價":"留下你的評價"}</div>
+    <div class="pick" role="radiogroup" aria-label="選擇星等">${[1,2,3,4,5].map(i=>`<button type="button" data-star="${i}" aria-label="${i} 顆星" class="${mine&&mine[1]>=i?"on":""}">★</button>`).join("")}</div>
+    <textarea id="revText" placeholder="分享施工品質、準時程度、溝通與價格（選填）">${mine?esc(mine[2]):""}</textarea>
+    <button type="button" class="btn sm" id="revSend">${mine?"更新評價":"送出評價"}</button>
+  </div>
+  ${n?`<div class="reviews">${r.map(x=>`<div class="review"><div class="who"><span>${esc(x[0])}${x[3]?`・${esc(x[3])}`:""}</span>${starsHtml(x[1])}</div>${x[2]?esc(x[2]):'<span class="sub">（只給星等，沒有留言）</span>'}</div>`).join("")}</div>`:`<p class="note">還沒有評價，成為第一個評價的人吧。</p>`}`}
+function bindReview(c){const box=$("#revBox");if(!box)return;let pick=0;const mine=state.user&&(state.myReviews[c.id]||[]).find(x=>x[4]===state.user.phone);if(mine)pick=mine[1];
+  const paint=()=>box.querySelectorAll("[data-star]").forEach(b=>b.classList.toggle("on",+b.dataset.star<=pick));
+  box.querySelectorAll("[data-star]").forEach(b=>b.onclick=()=>{pick=+b.dataset.star;paint()});
+  $("#revSend").onclick=()=>{
+    if(!state.user){state.after=(location.hash||"#search").slice(1);toast("請先登入再留下評價");$("#overlay").innerHTML="";location.hash="login";return}
+    if(!pick){toast("請先點選 1 到 5 顆星");return}
+    if(c.id.startsWith("m")&&state.myCrews.some(x=>x.id===c.id)&&state.user.role!=="admin"){toast("不能評價自己的工班");return}
+    const d=new Date(),date=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+    const list=(state.myReviews[c.id]||[]).filter(x=>x[4]!==state.user.phone);
+    state.myReviews[c.id]=[[state.user.name,pick,$("#revText").value.trim().slice(0,300),date,state.user.phone],...list];save();
+    box.innerHTML=reviewBlock(c);bindReview(c);toast("感謝你的評價！");
+    const v=(location.hash||"#search").slice(1);if(v==="search")drawList()};}
 
 /* ===== 查通知 ===== */
 function viewNotify(){

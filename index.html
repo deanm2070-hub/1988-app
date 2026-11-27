@@ -356,7 +356,7 @@ const ICON={
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.28.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="0.29.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const PLANS=[
   {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},
@@ -378,7 +378,7 @@ let state={plan:store.get("plan","free"),unlocked:store.get("unlocked",[]),myCre
   user:store.get("user",null),myReviews:store.get("myReviews",{}),jfavs:store.get("jfavs",[]),deleted:store.get("deleted",[]),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
   priv:Object.assign({showPhone:true,hideViews:false,pushNew:true},store.get("priv",{})),ntab:"contact",after:"notify"};
 if(!state.subs)state.subs=[{city:"新北市",dist:"",trade:"泥作"},{city:"台北市",dist:"大安區",trade:""}];
-const save=()=>{["myReviews","deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
+const save=()=>{syncBadge();["myReviews","deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
 const allCrews=()=>[...state.myCrews,...SAMPLE_CREWS].filter(c=>!state.deleted.includes(c.id));
@@ -386,6 +386,9 @@ const allJobs=()=>[...state.myJobs,...SAMPLE_JOBS].filter(j=>!state.deleted.incl
 const isAdmin=()=>state.user&&state.user.role==="admin";
 const ROLE={owner:"業主",crew:"工班",biz:"營造／統包",admin:"管理員"};
 const seeJobContact=()=>state.plan==="crew"||state.plan==="biz";
+// 自己的工班：有正式訂閱（工班進階／企業雙向）就自動顯示認證徽章與置頂，退回免費就取消
+const syncBadge=()=>state.myCrews.forEach(c=>{c.verified=c.top=seeJobContact()});
+syncBadge();
 const subType=s=>s.type||(isCrew()?"job":"crew");
 // 一個電話、LINE ID、統編只能註冊一個工班；被刪除（停用）的也算，評價才不會因重新註冊而歸零
 const normLine=v=>String(v||"").trim().toLowerCase().replace(/^@/,"");

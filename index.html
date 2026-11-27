@@ -806,12 +806,24 @@ function route(){
   $("#overlay").innerHTML="";
   const tab=cur.startsWith("me")||cur==="login"||cur==="admin"?"me":cur;
   ROUTES[cur](); renderTabs(tab);
+  if(slideDir&&!matchMedia("(prefers-reduced-motion: reduce)").matches){const m=$("#app");m.animate([{transform:`translateX(${slideDir*40}px)`,opacity:.4},{transform:"none",opacity:1}],{duration:180,easing:"ease-out"})}slideDir=0;
   window.scrollTo(0,0);
 }
 ["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
 let lastTap=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTap<300&&!e.target.closest("input,textarea,select"))e.preventDefault();lastTap=n},{passive:false});
 document.addEventListener("input",e=>{const t=e.target;if(t.matches&&t.matches("[data-digits]")){const v=t.value.replace(/\D/g,"");if(v!==t.value)t.value=v}});
+/* 左右滑動切換下方分頁：往左滑到下一個，往右滑回上一個 */
+let sw=null;
+document.addEventListener("touchstart",e=>{if(e.touches.length!==1||$("#overlay").innerHTML){sw=null;return}
+  const t=e.target;if(t.closest&&t.closest("input,select,textarea,.opts,.quick,.works,.tags,.tabbar")){sw=null;return}
+  sw={x:e.touches[0].clientX,y:e.touches[0].clientY,t:Date.now()}},{passive:true});
+document.addEventListener("touchend",e=>{if(!sw)return;const c=e.changedTouches[0],dx=c.clientX-sw.x,dy=c.clientY-sw.y,dt=Date.now()-sw.t;sw=null;
+  if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*2||dt>700)return;
+  const v=(location.hash||"#search").slice(1),cur=v.startsWith("me")||v==="login"||v==="admin"?"me":v;
+  const i=TABS.findIndex(x=>x[0]===cur);if(i<0)return;const j=i+(dx<0?1:-1);if(j<0||j>=TABS.length)return;
+  slideDir=dx<0?1:-1;location.hash=TABS[j][0]},{passive:true});
+let slideDir=0;
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-deljob]");if(!b)return;const id=b.dataset.deljob;
   armDelete(b,()=>{delItem("job",id);toast("已刪除工程需求");route()})});
 window.addEventListener("hashchange",route); route();

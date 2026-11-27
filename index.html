@@ -156,7 +156,7 @@ legend{font-size:12px;color:var(--muted);font-weight:500;padding:0 4px}
 .tag button{font:inherit;background:none;border:0;color:inherit;cursor:pointer;padding:0 6px;font-size:12px}
 .addrow[hidden],label.f[hidden]{display:none}
 .combo{position:relative}
-.opts{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:15;max-height:240px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.35);padding:4px}
+.opts{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:15;max-height:240px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 24px rgba(0,0,0,.35);padding:4px}
 .opts[hidden]{display:none}
 .opt{padding:10px 12px;border-radius:8px;cursor:pointer;font-size:16px;color:var(--fg)}
 .opt:hover{background:var(--surface2)}
@@ -338,7 +338,7 @@ const ICON={
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.21.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="0.22.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const PLANS=[
   {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},
@@ -646,11 +646,12 @@ function bindMsel(root){root.querySelectorAll(".msel").forEach(box=>{const n=box
     if(custom&&k&&!pool().includes(k))items.push({v:k,label:`＋ 新增「${esc(k)}」`,isNew:true});
     panel.innerHTML=items.length?items.map((it,i)=>`<div class="opt${it.isNew?" new":""}" role="option" data-i="${i}">${it.label}</div>`).join(""):`<div class="opt none">找不到「${esc(k)}」</div>`;
     panel.hidden=false;
-    panel.querySelectorAll("[data-i]").forEach(o=>o.addEventListener("pointerdown",e=>{e.preventDefault();pick(items[+o.dataset.i])}))};
+    panel.querySelectorAll("[data-i]").forEach(o=>{o.addEventListener("mousedown",e=>e.preventDefault());o.addEventListener("click",e=>{e.preventDefault();pick(items[+o.dataset.i])})})};
   const pick=it=>{if(!it)return;if(it.isNew&&!pool().includes(it.v)){state.customTrades.push(it.v);save();toast("已新增「"+it.v+"」，其他人也能選了")}
     if(!vals.includes(it.v))vals.push(it.v);q.value="";draw();panel.hidden=true};
   q.addEventListener("focus",list);q.addEventListener("click",()=>{if(panel.hidden)list()});q.addEventListener("input",list);
-  q.addEventListener("blur",()=>setTimeout(()=>panel.hidden=true,120));
+  q.addEventListener("blur",()=>setTimeout(()=>{if(document.activeElement!==q)panel.hidden=true},250));
+  panel.addEventListener("mousedown",e=>e.preventDefault());
   q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(q.value.trim())pick(items[0])}else if(e.key==="Escape"){panel.hidden=true;q.blur()}});
   draw()})}
 const checked=(root,n)=>[...root.querySelectorAll(`input[name="${n}"]:checked, input[type="hidden"][name="${n}"]`)].map(i=>i.value);
@@ -667,7 +668,7 @@ function viewRegister(){
       </div></div>
     <div class="uploads">
       <label class="up"><input type="file" id="rPhoto" accept="image/*" aria-label="上傳大頭貼"><span class="pv round" id="pvPhoto">${u&&u.photo?`<img src="${u.photo}" alt="">`:"👷"}</span><b>大頭貼</b>負責人照片，業主更安心</label>
-      <label class="up" id="logoTile"><input type="file" id="rLogo" accept="image/*" aria-label="上傳公司 LOGO"><span class="pv sq" id="pvLogo">LOGO</span><b>LOGO（選填）</b>顯示在工班卡片上</label>
+      <label class="up" id="logoTile"><input type="file" id="rLogo" accept="image/*" aria-label="上傳公司 LOGO"><span class="pv sq" id="pvLogo">LOGO</span><b>LOGO（選填）</b>顯示在公司卡片上</label>
     </div>
     <div class="two">
       <label class="f"><span id="nameLbl">師傅稱呼 / 接案名稱</span><input id="rName" placeholder="例如：阿明師傅、阿明泥作"></label>
@@ -690,7 +691,7 @@ function viewRegister(){
   </form>`;
   bindCards();
   const fm=$("#regForm");bindMsel(fm);
-  const KIND={"個人師傅":["師傅稱呼 / 接案名稱","例如：阿明師傅、阿明泥作"],"工班團隊":["工班名稱","例如：阿明泥作工班"],"公司行號":["公司名稱","例如：阿德泥作工程行"]};
+  const KIND={"個人師傅":["師傅稱呼 / 接案名稱","例如：阿明師傅、阿明泥作"],"工班團隊":["工班名稱","例如：阿明泥作工班"],"公司行號":["公司名稱","例如：築本營造有限公司"]};
   const setKind=()=>{const k=fm.querySelector('input[name="kind"]:checked').value;$("#nameLbl").textContent=KIND[k][0];$("#rName").placeholder=KIND[k][1];$("#taxRow").hidden=k!=="公司行號"};
   fm.querySelectorAll('input[name="kind"]').forEach(i=>i.onchange=setKind);
   let photo=u&&u.photo||"",logo="";
@@ -834,7 +835,7 @@ function route(){
 }
 ["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
-let lastTap=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTap<300&&!e.target.closest("input,textarea,select"))e.preventDefault();lastTap=n},{passive:false});
+let lastTap=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTap<300&&!e.target.closest("input,textarea,select,button,a,label,.opt,[data-crew],[role=button]"))e.preventDefault();lastTap=n},{passive:false});
 document.addEventListener("input",e=>{const t=e.target;if(t.matches&&t.matches("[data-digits]")){const v=t.value.replace(/\D/g,"");if(v!==t.value)t.value=v}});
 /* 左右滑動切換下方分頁：往左滑到下一個，往右滑回上一個 */
 let sw=null;

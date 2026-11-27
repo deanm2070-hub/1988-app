@@ -354,7 +354,7 @@ const ICON={
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.24.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="0.25.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const PLANS=[
   {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},
@@ -385,7 +385,15 @@ const isAdmin=()=>state.user&&state.user.role==="admin";
 const ROLE={owner:"業主",crew:"工班",biz:"營造／統包",admin:"管理員"};
 const seeJobContact=()=>state.plan==="crew"||state.plan==="biz";
 const subType=s=>s.type||(isCrew()?"job":"crew");
-function delItem(kind,id){if(id.startsWith("m")){if(kind==="crew")state.myCrews=state.myCrews.filter(c=>c.id!==id);else state.myJobs=state.myJobs.filter(j=>j.id!==id)}else if(!state.deleted.includes(id))state.deleted.push(id);
+// 一個電話、LINE ID、統編只能註冊一個工班；被刪除（停用）的也算，評價才不會因重新註冊而歸零
+const normLine=v=>String(v||"").trim().toLowerCase().replace(/^@/,"");
+function findDuplicate(c){const all=[...state.myCrews,...SAMPLE_CREWS];
+  const hit=(label,f)=>{const x=all.find(f);if(!x)return "";const off=state.deleted.includes(x.id);
+    return `這個${label}已經註冊過工班「${x.name}」${off?"（目前停用中）":""}。每個電話、LINE ID、統編只能註冊一個帳號，評價會一直保留在原帳號。${off?"如需恢復請聯絡客服。":"如需修改資料，請用原帳號登入修改。"}`};
+  return hit("手機號碼",x=>x.phone.replace(/\D/g,"")===c.phone.replace(/\D/g,""))
+    ||hit("LINE ID",x=>normLine(x.line)&&normLine(x.line)===normLine(c.line))
+    ||(c.tax?hit("統一編號",x=>x.tax&&x.tax===c.tax):"")}
+function delItem(kind,id){if(id.startsWith("m")&&kind!=="crew"){if(kind==="crew")state.myCrews=state.myCrews.filter(c=>c.id!==id);else state.myJobs=state.myJobs.filter(j=>j.id!==id)}else if(!state.deleted.includes(id))state.deleted.push(id);
   state.favs=state.favs.filter(x=>x!==id);save()}
 // 兩段式刪除：第一次按變成「確認刪除」，3 秒內再按一次才刪
 function armDelete(btn,go){if(btn.dataset.armed){go();return}btn.dataset.armed="1";const t=btn.textContent;btn.textContent="再按一次確認刪除";btn.classList.add("danger");setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=t;btn.classList.remove("danger")}},3000)}
@@ -468,7 +476,7 @@ function openCrew(id){
   const c=allCrews().find(x=>x.id===id); if(!c)return;
   const see=canSee(id), left=state.plan==="free"&&state.unlocked.length<1, rt=rating(c), fav=state.favs.includes(id);
   $("#overlay").innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
-    <div class="sheet-top"><button class="btn sm ghost follow${fav?" on":""}" id="fav">${fav?"♥ 已關注":"♡ 關注"}</button><span style="display:flex;gap:8px">${isAdmin()||id.startsWith("m")?`<button class="btn sm ghost" id="delCrew">刪除</button>`:""}<button class="btn sm ghost" id="close">關閉</button></span></div>
+    <div class="sheet-top"><button class="btn sm ghost follow${fav?" on":""}" id="fav">${fav?"♥ 已關注":"♡ 關注"}</button><span style="display:flex;gap:8px">${isAdmin()?`<button class="btn sm ghost" id="delCrew">刪除</button>`:""}<button class="btn sm ghost" id="close">關閉</button></span></div>
     <div class="card-head">${av(c)}<div class="card-title"><h2>${esc(c.name)}</h2><div class="sub">負責人 ${esc(c.boss)}・<span class="star">★</span> ${rt?rt.toFixed(1):"尚無評價"}・年資 ${c.years} 年</div></div>${lg(c)}</div>
     <div class="badges">${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}${c.tax?"・統編 "+esc(c.tax):""}</span><span class="badge">${esc(c.avail)}</span></div>
     <p style="margin:0">${esc(c.intro)}</p>
@@ -760,6 +768,8 @@ function viewRegister(){
       intro:$("#rIntro").value.trim()||"（尚未填寫介紹）",photo,logo,works,reviews:[],verified:seeJobContact(),top:seeJobContact()};
     const miss=[!c.name&&"名稱",!c.boss&&"負責人",!/^09\d{8}$/.test(c.phone)&&"10 位數手機號碼",!c.line&&"LINE ID",!c.trades.length&&"至少一個專業項目",!c.cities.length&&"至少一個施工縣市"].filter(Boolean);
     if(miss.length){$("#rErr").hidden=false;$("#rErr").textContent="請填寫："+miss.join("、");return}
+    const dup=findDuplicate(c);
+    if(dup){$("#rErr").hidden=false;$("#rErr").textContent=dup;$("#rErr").scrollIntoView({block:"center"});return}
     state.myCrews.unshift(c);
     if(!state.user)state.user={role:"crew",name:c.boss,phone:c.phone};
     if(photo&&!state.user.photo)state.user.photo=photo;
@@ -856,7 +866,7 @@ function viewAdmin(){
   <div class="seg" role="tablist">${[["crews","工班"],["jobs","工程需求"],["trades","自訂項目"]].map(([k,l])=>`<button role="tab" data-at="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
   <label class="f" style="margin-bottom:10px">搜尋<input id="aQ" placeholder="輸入名稱或地區"></label>
   <div class="nlist" id="aList">${rows.length?rows.map(r=>`<div class="subrow" data-q="${esc(r.title+r.sub)}"><div class="body"><b>${esc(r.title)}</b><div class="sub">${esc(r.sub)}</div></div>${r.kind!=="trade"?`<button class="btn sm ghost" data-view="${r.kind}:${esc(r.id)}">查看</button>`:""}<button class="btn sm ghost" data-adel="${r.kind}:${esc(r.id)}">刪除</button></div>`).join(""):`<div class="subrow"><span class="note">目前沒有資料。</span></div>`}</div>
-  ${nDel?`<button class="btn ghost full" id="restore" style="margin-top:12px">還原已刪除的範例資料（${nDel} 筆）</button>`:""}
+  ${nDel?`<button class="btn ghost full" id="restore" style="margin-top:12px">還原所有已刪除（停用）的資料（${nDel} 筆）</button>`:""}
   <p class="note">原型的管理員只在這台裝置有效。正式版會由伺服器控管權限，並保留刪除紀錄。</p>`;
   document.querySelectorAll("[data-at]").forEach(b=>b.onclick=()=>{state.atab=b.dataset.at;viewAdmin()});
   $("#aQ").oninput=e=>{const k=e.target.value.trim();document.querySelectorAll("#aList [data-q]").forEach(r=>r.hidden=k&&!r.dataset.q.includes(k))};

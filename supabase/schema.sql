@@ -274,3 +274,30 @@ create policy "media upload own" on storage.objects for insert to authenticated
 drop policy if exists "media delete own" on storage.objects;
 create policy "media delete own" on storage.objects for delete to authenticated
   using (bucket_id = 'media' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ========== 用手機號碼註冊 ==========
+-- Supabase 的 Email 註冊會拒絕「手機號碼@虛擬網域」這種帳號，所以改由資料庫直接建立帳號，
+-- 之後一樣用 signInWithPassword 登入（帳號 = 手機號碼@phone.1998.app）。
+create or replace function public.register_phone(p_phone text, p_password text) returns void
+language plpgsql security definer set search_path = public, auth, extensions as $$
+declare v_id uuid := gen_random_uuid(); v_email text := p_phone || '@phone.1998.app';
+begin
+  if p_phone !~ '^09[0-9]{8}$' then raise exception '手機號碼格式不正確'; end if;
+  if length(coalesce(p_password,'')) < 6 then raise exception '密碼至少 6 碼'; end if;
+  if exists(select 1 from auth.users where email = v_email) or exists(select 1 from public.profiles where phone = p_phone) then
+    raise exception '這個手機號碼已經註冊過，請改用登入';
+  end if;
+  insert into auth.users(instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, email_change, email_change_token_new, recovery_token)
+  values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_email,
+    crypt(p_password, gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}'::jsonb, jsonb_build_object('phone', p_phone), now(), now(),
+    '', '', '', '');
+  insert into auth.identities(id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), v_id, v_id::text,
+    jsonb_build_object('sub', v_id::text, 'email', v_email, 'email_verified', true, 'phone_verified', false),
+    'email', now(), now(), now());
+end $$;
+revoke all on function public.register_phone(text, text) from public;
+grant execute on function public.register_phone(text, text) to anon, authenticated;

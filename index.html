@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="format-detection" content="telephone=no, date=no, address=no">
 <title>1998 工班媒合</title>
-<meta name="description" content="1998 找工班・找工作・更簡單。業主依縣市、行政區、專業項目找工班，工班免費註冊接案。">
+<meta name="description" content="1998 找工班・找工作・更簡單。業主依縣市、專業項目找工班，工班免費註冊接案。">
 <meta name="theme-color" content="#1f2228">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -15,10 +15,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
-:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 body{margin:0}img{max-width:100%}[hidden]{display:none!important}
 </style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
 <style>
 /* Layout: 手機 App 殼 — 置中標題列、單欄內容（桌機置中 640px）、底部懸浮膠囊導覽；深色為主，品牌橘為作用中顏色 */
 :root{
@@ -298,21 +297,25 @@ body.gated #app{padding-bottom:32px}
 @media (prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 </style>
 <style>
-/* 安裝成 App 時：標題列從螢幕最上緣開始，底色延伸到狀態列，不留白 */
 :root{padding:0!important}
 body::before{display:none!important}
 .appbar{top:0!important;padding-top:env(safe-area-inset-top,0px)}
 .sheet-bg{padding-top:env(safe-area-inset-top,0px)}
+.adminbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;border:1px dashed var(--warn);border-radius:10px}
+.adminbar b{color:var(--warn);font-size:13px;margin-right:4px}
+.terms h2{font-size:17px;margin:4px 0 0}.terms p{margin:0;line-height:1.7;font-size:14px}
+.btn[disabled]{opacity:.6;pointer-events:none}
+a.btn{text-decoration:none;text-align:center}
 </style>
 </head>
 <body>
-
-
 <header class="appbar"><div class="page"><span id="barL"></span><h1 id="barTitle">找工班</h1><span class="right" id="barR"></span></div></header>
 <main class="page" id="app"></main>
 <nav class="tabbar" id="tabbar" aria-label="主要功能"></nav>
 <div id="overlay"></div>
 
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
 <script>
 const D={
 "台北市":"中正 大同 中山 松山 大安 萬華 信義 士林 北投 內湖 南港 文山",
@@ -343,41 +346,6 @@ const TRADES=["泥作","水電","木作","油漆","磁磚","防水","鋼筋","�
 const PH=["#132a5c","#f26f0f","#2b4a8a","#c85a0a","#1d3b78","#e08a00"];
 
 // 範例資料（非真實工班）
-const SAMPLE_CREWS=[
-  {id:"s1",name:"阿德泥作工程行",boss:"陳先生",phone:"0912345678",line:"ade_mason",trades:["泥作","磁磚","防水"],cities:["台北市","新北市"],dists:{"台北市":["大安區","信義區","中正區","萬華區"],"新北市":["板橋區","中和區","永和區"]},skills:["浴室翻新","老屋翻修","外牆防水","磁磚更換"],size:6,years:18,verified:true,top:true,avail:"可接案",
-   intro:"老屋翻修、浴室翻新、外牆防水。自有工具車，可配合夜間施工與大樓管委會規定。",
-   works:[["大安區公寓浴室翻新","2026"],["板橋透天外牆防水","2026"],["中和老屋全室泥作","2025"]],
-   reviews:[["王小姐・大安區",5,"從拆除到貼磚都很細心，每天收工都有清理。"],["某設計公司",5,"配合度高，工期準時。"],["林先生・永和區",4,"價格合理，溝通順暢。"]]},
-  {id:"s2",name:"宏昌水電",boss:"林先生",phone:"0933222111",line:"hc_power",trades:["水電","冷氣空調"],cities:["桃園市","新竹市","新竹縣"],dists:{},skills:["配電箱更新","弱電網路","冷氣安裝","竣工圖"],size:4,years:12,verified:true,top:false,avail:"可接案",
-   intro:"甲級電匠，住宅配電更新、弱電網路、分離式冷氣安裝。可出具竣工圖。",
-   works:[["中壢公寓全室重拉電線","2026"],["竹北新成屋冷氣安裝","2026"]],
-   reviews:[["陳先生・竹北市",5,"說明清楚，有附竣工圖。"],["黃小姐・桃園區",4,"準時到場，施工乾淨。"]]},
-  {id:"s3",name:"木森系統木作",boss:"黃小姐",phone:"0955678901",line:"musen_wood",trades:["木作","系統櫃","輕隔間"],cities:["台中市","彰化縣","南投縣"],dists:{"台中市":["西屯區","南屯區","北屯區","西區","北區"]},skills:["天花板","系統櫃","隔間","依 3D 圖施作"],size:8,years:15,verified:true,top:true,avail:"兩週後可排",
-   intro:"天花板、隔間、系統櫃一條龍。配合室內設計公司多年，可依 3D 圖施作。",
-   works:[["西屯新成屋全室木作","2026"],["南屯辦公室輕隔間","2026"],["彰化透天系統櫃","2025"]],
-   reviews:[["某室內設計",5,"收邊很漂亮，設計師最愛合作的班底。"],["張先生・北屯區",5,"有問題隨時回覆。"]]},
-  {id:"s4",name:"南方鋼筋模板",boss:"王先生",phone:"0921998877",line:"south_rebar",trades:["鋼筋","模板"],cities:["台南市","高雄市","屏東縣"],dists:{},skills:["透天結構","廠房","系統模板"],size:22,years:25,verified:true,top:false,avail:"可接案",
-   intro:"透天、公寓、廠房結構體。鋼筋綁紮與系統模板，人力可依工期調度。",
-   works:[["永康區五層透天結構","2026"],["路竹廠房擴建","2025"]],
-   reviews:[["某營造公司",5,"人力穩定，能配合趕工。"]]},
-  {id:"s5",name:"彩虹油漆",boss:"張先生",phone:"0978111222",line:"rainbow_paint",trades:["油漆","防水"],cities:["台北市","新北市","基隆市"],dists:{"新北市":["三重區","蘆洲區","新莊區","五股區"]},skills:["批土油漆","外牆彈性漆","鐵件防鏽"],size:3,years:9,verified:false,top:false,avail:"可接案",
-   intro:"室內批土油漆、外牆彈性漆、鐵件防鏽。小坪數也接，報價透明。",
-   works:[["三重公寓室內油漆","2026"]],
-   reviews:[["李小姐・蘆洲區",4,"顏色建議很有用，價格實在。"]]},
-  {id:"s6",name:"鑫鋁門窗",boss:"李先生",phone:"0910555666",line:"xin_alu",trades:["鋁門窗","鐵工"],cities:["高雄市","台南市"],dists:{"高雄市":["三民區","苓雅區","鳳山區","左營區","前鎮區"]},skills:["氣密窗","防颱窗","採光罩"],size:5,years:20,verified:true,top:false,avail:"本月已滿",
-   intro:"氣密窗、防颱窗、採光罩、鐵窗改裝。提供隔音氣密測試資料。",
-   works:[["鳳山大樓氣密窗更換","2026"],["左營透天採光罩","2025"]],
-   reviews:[["吳先生・三民區",5,"換完窗戶外面車聲小很多。"],["蔡小姐・苓雅區",4,"排程要等，但品質好。"]]},
-  {id:"s7",name:"東岸拆除清運",boss:"潘先生",phone:"0987333444",line:"east_demo",trades:["拆除","清潔","土方"],cities:["宜蘭縣","花蓮縣","台東縣"],dists:{},skills:["室內拆除","廢棄物清運","裝修細清"],size:7,years:11,verified:false,top:false,avail:"可接案",
-   intro:"室內拆除、廢棄物合法清運、裝修後細清。有清運聯單。",
-   works:[["羅東老屋室內拆除","2026"]],reviews:[]}
-];
-const SAMPLE_JOBS=[
-  {id:"j1",title:"30 年公寓浴室全翻修",city:"新北市",dist:"中和區",trades:["泥作","水電","防水","磁磚"],budget:"NT$ 25–35 萬",start:"2027 年 1 月",owner:"吳小姐",phone:"0911000123",desc:"約 1.5 坪，需拆除、防水重做、更換管線與衛浴設備。"},
-  {id:"j2",title:"透天厝二樓加蓋結構",city:"台南市",dist:"永康區",trades:["鋼筋","模板"],budget:"依報價",start:"2026 年 12 月中",owner:"鄭先生",phone:"0922000456",desc:"已取得建照，需結構工班配合營造廠排程。"},
-  {id:"j3",title:"辦公室輕隔間與天花板",city:"台中市",dist:"西屯區",trades:["輕隔間","木作","油漆"],budget:"NT$ 40 萬內",start:"可立即開工",owner:"某設計公司",phone:"0422000789",desc:"約 60 坪辦公室，需夜間施工，工期 3 週。"}
-];
-
 
 const ICON={
   search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18v-3a4 4 0 0 1 4-4h0"/><path d="M6 9.5a6 6 0 0 1 12 0"/><path d="M5 9.5h14"/><path d="M12 3.5v2"/><circle cx="16.5" cy="16.5" r="3.5"/><path d="m21 21-2-2"/></svg>',
@@ -387,79 +355,133 @@ const ICON={
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.32.0",APP_UPDATED="2026/11/28";
-const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
-const PLANS=[
-  {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},
-  {id:"owner",name:"業主進階會員",price:299,unit:"/ 月",who:"業主、設計師、統包",perks:["無限解鎖工班電話與 LINE","發布工程需求不限則數","訂閱條件不限組數"]},
-  {id:"crew",name:"工班進階會員",price:499,unit:"/ 月",who:"工班",perks:["搜尋結果置頂曝光、認證標章","查看工程需求的業主聯絡方式","完整「誰看過我」名單","訂閱條件不限組數"]},
-  {id:"biz",name:"企業雙向會員",price:699,unit:"/ 月",who:"營造公司、統包、設計公司",perks:["包含業主與工班進階會員全部功能","無限解鎖工班電話與 LINE","查看工程需求的業主聯絡方式","置頂曝光與認證標章","找工班、找案件兩種訂閱條件都不限組數"]}
-];
-// 範例通知（非真實資料）
-const N_CREW={
-  contact:[["吳小姐","解鎖了你的電話，想詢問「浴室全翻修」報價","新北市中和區","10 分鐘前",true],["某室內設計","關注了你的工班，並傳送合作邀請","台北市大安區","2 小時前",true],["鄭先生","查看了你的 LINE ID","台南市永康區","昨天",false]],
-  viewers:[["王先生","業主","新北市板橋區","5 分鐘前"],["林小姐","業主","台北市信義區","1 小時前"],["某統包公司","統包","桃園市中壢區","3 小時前"],["張先生","業主","新北市永和區","昨天"],["某設計工作室","設計師","台北市中山區","昨天"],["李小姐","業主","基隆市仁愛區","2 天前"]]};
-const N_OWNER={
-  contact:[["阿德泥作工程行","回覆了你的工程需求「30 年公寓浴室全翻修」","泥作・磁磚・防水","15 分鐘前",true],["彩虹油漆","對你的需求表示有興趣，可於下週到場估價","油漆・防水","3 小時前",true],["宏昌水電","查看了你的聯絡電話","水電・冷氣空調","昨天",false]],
-  viewers:[["阿德泥作工程行","泥作","台北市","20 分鐘前"],["木森系統木作","木作","台中市","2 小時前"],["彩虹油漆","油漆","新北市","昨天"]]};
 
+const APP_VERSION="1.0.0",APP_UPDATED="2026/11/28";
+const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
+const CFG=window.APP_CONFIG||{};
+
+/* ===== 本機偏好（只存這支手機：篩選、分頁、隱私開關） ===== */
 const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
-let state={plan:store.get("plan","free"),unlocked:store.get("unlocked",[]),myCrews:store.get("myCrews2",[]),myJobs:store.get("myJobs2",[]),
-  f:Object.assign({city:"",dist:"",trade:"",kw:"",verified:false,sort:"top"},store.get("filters2",{})),
-  user:store.get("user",null),myReviews:store.get("myReviews",{}),jfavs:store.get("jfavs",[]),deleted:store.get("deleted",[]),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
-  priv:Object.assign({showPhone:true,hideViews:false,pushNew:true},store.get("priv",{})),ntab:"contact",after:"notify"};
-if(!state.subs)state.subs=[{city:"新北市",dist:"",trade:"泥作"},{city:"台北市",dist:"大安區",trade:""}];
-const save=()=>{syncBadge();if(typeof syncAccount==="function")syncAccount();["myReviews","deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));if(!store.set("myCrews2",state.myCrews))toast("手機儲存空間不足，照片太多或太大，請刪掉幾張再試");store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
+const CREW_F0={city:"",dist:"",trade:"",kw:"",verified:false,sort:"top",rate:0,rc:0},JOB_F0={city:"",dist:"",trade:"",kw:"",sort:"new",priced:false};
+let state={user:null,favs:[],jfavs:[],subs:[],contacted:[],events:[],customTrades:[],
+  f:Object.assign({...CREW_F0},store.get("p_filters",{})),jf:Object.assign({...JOB_F0},store.get("p_jf",{})),
+  priv:Object.assign({hideViews:false},store.get("p_priv",{})),seenAt:store.get("p_seen",""),ntab:"contact"};
+const save=()=>{store.set("p_filters",state.f);store.set("p_jf",state.jf);store.set("p_priv",state.priv);store.set("p_seen",state.seenAt)};
+const DB={crews:[],jobs:[],loadedAt:0};
+let ready=false;
+
+/* ===== 雲端（Supabase） ===== */
+const sb=(CFG.url&&CFG.anon&&window.supabase)?window.supabase.createClient(CFG.url,CFG.anon,{auth:{persistSession:true,autoRefreshToken:true,storageKey:"1998-auth"}}):null;
+const phoneEmail=p=>`${p}@phone.1998.app`;
+const DUP="每個手機、LINE ID、統編只能註冊一個工班，評價會一直保留在原帳號。如需協助請聯絡客服。";
+function ERR(e){const m=(e&&(e.message||e.error_description||e.msg))||String(e);
+  if(/crews_phone_key/.test(m))return "這個手機號碼已經註冊過工班。"+DUP;
+  if(/crews_line_key/.test(m))return "這個 LINE ID 已經註冊過工班。"+DUP;
+  if(/crews_tax_key/.test(m))return "這個統一編號已經註冊過工班。"+DUP;
+  if(/Invalid login credentials/i.test(m))return "帳號或密碼錯誤";
+  if(/already (been )?registered|already exists/i.test(m))return "這個手機號碼已經註冊過，請改用登入";
+  if(/rate limit|too many/i.test(m))return "操作太頻繁，請稍等一下再試";
+  if(/Failed to fetch|NetworkError|Load failed|network/i.test(m))return "網路連線不穩，請稍後再試";
+  if(/JWT|session|not authenticated/i.test(m))return "登入已過期，請重新登入";
+  const hit=m.match(/(不能評價自己的工班|需要管理員權限|找不到這個手機號碼|密碼至少 6 碼)/);if(hit)return hit[1];
+  return "發生錯誤，請稍後再試（"+m.slice(0,80)+"）"}
+async function q(p){const {data,error}=await p;if(error)throw error;return data}
+const API=window.__API_MOCK__||{
+  async session(){const {data}=await sb.auth.getSession();return data.session},
+  async signUp(phone,pw){const d=await q(sb.auth.signUp({email:phoneEmail(phone),password:pw,options:{data:{phone}}}));
+    if(!d.session)throw new Error("註冊完成但無法自動登入：請到 Supabase 關閉「Confirm email」");return d.session},
+  async signIn(phone,pw){return (await q(sb.auth.signInWithPassword({email:phoneEmail(phone),password:pw}))).session},
+  async signOut(){await sb.auth.signOut()},
+  async profile(id){return q(sb.from("profiles").select("*").eq("id",id).single())},
+  async saveProfile(id,patch){await q(sb.from("profiles").update(patch).eq("id",id))},
+  async loadAll(){const [crews,works,jobs,reviews]=await Promise.all([
+      q(sb.from("crews").select("*").order("created_at",{ascending:false}).limit(3000)),
+      q(sb.from("works").select("*").order("created_at",{ascending:false}).limit(20000)),
+      q(sb.from("jobs").select("*").order("created_at",{ascending:false}).limit(3000)),
+      q(sb.from("reviews").select("*").order("updated_at",{ascending:false}).limit(30000))]);
+    return {crews,works,jobs,reviews}},
+  async mine(){const [follows,filters,contacted,events]=await Promise.all([
+      q(sb.from("follows").select("kind,target_id")),
+      q(sb.from("saved_filters").select("*").order("created_at")),
+      q(sb.from("events").select("crew_id,job_id,created_at").eq("kind","contact").order("created_at",{ascending:false}).limit(500)),
+      q(sb.rpc("my_events"))]);
+    return {follows,filters,contacted,events}},
+  async insert(t,row){await q(sb.from(t).insert(row))},
+  async update(t,id,patch){await q(sb.from(t).update(patch).eq("id",id))},
+  async remove(t,id){await q(sb.from(t).delete().eq("id",id))},
+  async review(crew_id,stars,body){await q(sb.from("reviews").upsert({crew_id,stars,body},{onConflict:"crew_id,user_id"}))},
+  async follow(kind,id,on){if(on)await q(sb.from("follows").upsert({kind,target_id:id},{onConflict:"user_id,kind,target_id",ignoreDuplicates:true}));else await q(sb.from("follows").delete().eq("kind",kind).eq("target_id",id))},
+  async event(kind,crew_id,job_id){try{await sb.from("events").insert({kind,crew_id:crew_id||null,job_id:job_id||null})}catch(e){}},
+  async upload(uid,dataUrl){const blob=await (await fetch(dataUrl)).blob();const path=`${uid}/${crypto.randomUUID()}.jpg`;
+    await q(sb.storage.from("media").upload(path,blob,{contentType:"image/jpeg",cacheControl:"31536000"}));return sb.storage.from("media").getPublicUrl(path).data.publicUrl},
+  async adminProfiles(){return q(sb.from("profiles").select("*").order("created_at",{ascending:false}).limit(5000))},
+  async adminResetPw(phone,pw){await q(sb.rpc("admin_reset_password",{p_phone:phone,p_password:pw}))}
+};
+const newId=()=>crypto.randomUUID?crypto.randomUUID():"10000000-1000-4000-8000-100000000000".replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+const fmtDate=s=>{const d=new Date(s);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`};
+const ago=s=>{const m=Math.round((Date.now()-new Date(s))/60000);return m<1?"剛剛":m<60?`${m} 分鐘前`:m<1440?`${Math.round(m/60)} 小時前`:m<2880?"昨天":m<43200?`${Math.round(m/1440)} 天前`:fmtDate(s)};
+const mapProfile=p=>({id:p.id,phone:p.phone,role:p.role||"",name:p.name||"",contact:p.contact||"",line:p.line||"",city:p.city||"",tax:p.tax||"",photo:p.photo_url||"",is_admin:!!p.is_admin,onboarded:!!p.onboarded});
+function hydrate(d){
+  const W={},R={};
+  d.works.forEach(w=>(W[w.crew_id]=W[w.crew_id]||[]).push([w.title,w.year,w.photo_url,w.id]));
+  d.reviews.forEach(r=>(R[r.crew_id]=R[r.crew_id]||[]).push([r.reviewer_name,r.stars,r.body,fmtDate(r.updated_at),r.user_id]));
+  DB.crews=d.crews.map(c=>({id:c.id,owner_id:c.owner_id,kind:c.kind,name:c.name,tax:c.tax,boss:c.boss,phone:c.phone,line:c.line,years:c.years,trades:c.trades||[],cities:c.cities||[],dists:{},skills:c.skills||[],avail:c.avail,intro:c.intro,photo:c.photo_url,logo:c.logo_url,verified:!!c.verified,top:!!c.top,deleted:!!c.deleted_at,created_at:c.created_at,works:W[c.id]||[],reviews:R[c.id]||[]}));
+  DB.jobs=d.jobs.map(j=>({id:j.id,owner_id:j.owner_id,title:j.title,city:j.city,dist:j.dist,start:j.start_text,budget:j.budget,phone:j.phone,owner:j.owner_name,trades:j.trades||[],desc:j.descr,created_at:j.created_at}));
+  DB.loadedAt=Date.now();
+}
+async function refresh(){
+  const [d,m]=await Promise.all([API.loadAll(),API.mine()]);
+  hydrate(d);
+  state.favs=m.follows.filter(x=>x.kind==="crew").map(x=>x.target_id);
+  state.jfavs=m.follows.filter(x=>x.kind==="job").map(x=>x.target_id);
+  state.subs=m.filters;state.contacted=m.contacted;state.events=m.events||[];
+}
+async function afterLogin(id){state.user=mapProfile(await API.profile(id));await refresh()}
+
+/* ===== 共用 ===== */
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
-const allCrews=()=>[...state.myCrews,...SAMPLE_CREWS].filter(c=>!state.deleted.includes(c.id));
-const allJobs=()=>[...state.myJobs,...SAMPLE_JOBS].filter(j=>!state.deleted.includes(j.id));
-const isAdmin=()=>state.user&&state.user.role==="admin";
-const ROLE={owner:"業主",crew:"工班",biz:"營造／統包",admin:"管理員"};
-const seeJobContact=()=>state.plan==="crew"||state.plan==="biz";
-// 自己的工班：有正式訂閱（工班進階／企業雙向）就自動顯示認證徽章與置頂，退回免費就取消
-const syncBadge=()=>state.myCrews.forEach(c=>{c.verified=c.top=seeJobContact()});
-syncBadge();
+const uid=()=>state.user&&state.user.id;
+const isMine=c=>!!c&&c.owner_id===uid();
+const allCrews=()=>DB.crews.filter(c=>!c.deleted);
+const allJobs=()=>DB.jobs;
+const myCrews=()=>DB.crews.filter(isMine);
+const myJobs=()=>DB.jobs.filter(isMine);
+const isAdmin=()=>!!(state.user&&state.user.is_admin);
+const ROLE={owner:"業主",crew:"工班",biz:"營造／統包"};
+const isCrew=()=>state.user&&state.user.role==="crew";
 const subType=s=>s.type||(isCrew()?"job":"crew");
-// 一個電話、LINE ID、統編只能註冊一個工班；被刪除（停用）的也算，評價才不會因重新註冊而歸零
-const normLine=v=>String(v||"").trim().toLowerCase().replace(/^@/,"");
-function findDuplicate(c){const all=[...state.myCrews,...SAMPLE_CREWS];
-  const hit=(label,f)=>{const x=all.find(f);if(!x)return "";const off=state.deleted.includes(x.id);
-    return `這個${label}已經註冊過工班「${x.name}」${off?"（目前停用中）":""}。每個電話、LINE ID、統編只能註冊一個帳號，評價會一直保留在原帳號。${off?"如需恢復請聯絡客服。":"如需修改資料，請用原帳號登入修改。"}`};
-  return hit("手機號碼",x=>x.phone.replace(/\D/g,"")===c.phone.replace(/\D/g,""))
-    ||hit("LINE ID",x=>normLine(x.line)&&normLine(x.line)===normLine(c.line))
-    ||(c.tax?hit("統一編號",x=>x.tax&&x.tax===c.tax):"")}
-function delItem(kind,id){if(id.startsWith("m")&&kind!=="crew"){if(kind==="crew")state.myCrews=state.myCrews.filter(c=>c.id!==id);else state.myJobs=state.myJobs.filter(j=>j.id!==id)}else if(!state.deleted.includes(id))state.deleted.push(id);
-  state.favs=state.favs.filter(x=>x!==id);save()}
-// 兩段式刪除：第一次按變成「確認刪除」，3 秒內再按一次才刪
-function armDelete(btn,go){if(btn.dataset.armed){go();return}btn.dataset.armed="1";const t=btn.textContent;btn.textContent="再按一次確認刪除";btn.classList.add("danger");setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=t;btn.classList.remove("danger")}},3000)}
+function armDelete(btn,go){if(btn.dataset.armed){go();return}btn.dataset.armed="1";const t=btn.textContent;btn.textContent="再按一次確認";btn.classList.add("danger");setTimeout(()=>{if(btn.isConnected){delete btn.dataset.armed;btn.textContent=t;btn.classList.remove("danger")}},3000)}
+// 按鈕送出中：鎖住按鈕避免重複送出
+async function busy(btn,fn){if(btn&&btn.disabled)return;const t=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent="處理中…"}
+  try{return await fn()}catch(e){console.error(e);toast(ERR(e));return false}finally{if(btn&&btn.isConnected){btn.disabled=false;btn.textContent=t}}}
 const opts=(arr,sel,all)=>`<option value="">${all}</option>`+arr.map(x=>`<option${x===sel?" selected":""}>${x}</option>`).join("");
-const revs=c=>[...(state.myReviews[c.id]||[]),...c.reviews];
+const revs=c=>c.reviews;
 const rating=c=>{const r=revs(c);return r.length?r.reduce((s,x)=>s+x[1],0)/r.length:0};
 const starsHtml=(n,size)=>`<span class="stars"${size?` style="font-size:${size}px"`:""} aria-label="${n.toFixed?n.toFixed(1):n} 顆星">${[1,2,3,4,5].map(i=>`<span class="${n>=i-0.25?"on":n>=i-0.75?"half":""}">★</span>`).join("")}</span>`;
-const serves=(c,city,dist)=>c.cities.includes(city)&&(!dist||!(c.dists[city]&&c.dists[city].length)||c.dists[city].includes(dist));
-const areaText=c=>c.cities.map(ct=>c.dists[ct]&&c.dists[ct].length?`${ct}（${c.dists[ct].join("、")}）`:`${ct} 全區`).join("；");
-const av=c=>`<div class="avatar">${c.photo?`<img src="${c.photo}" alt="">`:esc(c.name[0])}</div>`;
-const lg=c=>c.logo?`<img class="clogo" src="${c.logo}" alt="${esc(c.name)} LOGO">`:"";
+const serves=(c,city,dist)=>c.cities.includes(city);
+const areaText=c=>c.cities.join("、");
+const av=c=>`<div class="avatar">${c.photo?`<img src="${esc(c.photo)}" alt="" loading="lazy">`:esc(c.name[0])}</div>`;
+const lg=c=>c.logo?`<img class="clogo" src="${esc(c.logo)}" alt="${esc(c.name)} LOGO" loading="lazy">`:"";
 function imgToData(file,size,cb){if(!file)return;if(!/^image\//.test(file.type)){toast("請選擇圖片檔（JPG 或 PNG）");return}
   const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,size/Math.max(im.width,im.height));const c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.85))};im.onerror=()=>toast("無法讀取這張圖片，請換一張 JPG 或 PNG");im.src=r.result};r.readAsDataURL(file)}
-const kindOf=c=>c.kind||(/工程行|公司|有限/.test(c.name)?"公司行號":"工班團隊");
-const isCrew=()=>state.user&&state.user.role==="crew";
-const N=()=>state.user&&state.user.role==="biz"?{contact:[...N_OWNER.contact.slice(0,2),...N_CREW.contact.slice(0,2)],viewers:[...N_CREW.viewers.slice(0,3),...N_OWNER.viewers.slice(0,2)]}:isCrew()?N_CREW:N_OWNER;
-function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
-function canSee(id){return state.plan!=="free"||state.unlocked.includes(id)||id.startsWith("m")}
+const up=d=>d&&d.startsWith("data:")?API.upload(uid(),d):Promise.resolve(d||"");
+const kindOf=c=>c.kind||"工班團隊";
+function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2600)}
 const subLabel=s=>(subType(s)==="job"?"找案件｜":"找工班｜")+[s.city||"全部縣市",s.dist,s.trade||"全部項目"].filter(Boolean).join("・");
 const subMatches=s=>subType(s)==="job"
   ? allJobs().filter(j=>(!s.city||j.city===s.city)&&(!s.dist||!j.dist||j.dist===s.dist)&&(!s.trade||j.trades.includes(s.trade)))
   : allCrews().filter(c=>(!s.city||serves(c,s.city,s.dist))&&(!s.trade||c.trades.includes(s.trade)));
+const support=()=>CFG.support?`客服 LINE：<b>${esc(CFG.support)}</b>`:"請聯絡平台客服";
+const unreadCount=()=>state.events.filter(e=>e.kind==="contact"&&(!state.seenAt||e.at>state.seenAt)).length;
 
 function bar(title,back){
   $("#barTitle").textContent=title;
   $("#barL").innerHTML=back?`<a class="back" href="#${back}">‹ 返回</a>`:`<a class="mark" href="#search"><span class="one">1</span>998</a>`;
-  $("#barR").textContent=state.user?ROLE[state.user.role]:"";
+  $("#barR").textContent=state.user?(isAdmin()?"管理員":ROLE[state.user.role]||""):"";
 }
 function renderTabs(cur){
-  const unread=state.user&&!state.seen?N().contact.filter(x=>x[4]).length:0;
+  const unread=state.user?unreadCount():0;
   $("#tabbar").innerHTML=TABS.map(([k,l])=>`<a href="#${k}"${k===cur?' aria-current="page"':""}>${ICON[k]}${l}${k==="notify"&&unread?`<span class="dot">${unread}</span>`:""}</a>`).join("");
 }
 
@@ -473,7 +495,6 @@ function jobsFiltered(g){const k=(g.kw||"").toLowerCase();
   if(g.sort==="soon")r=[...r].sort((a,b)=>(/立即/.test(b.start))-(/立即/.test(a.start)));return r}
 const crewFLabel=f=>[f.city&&(f.city+(f.dist||"")),f.trade,f.rate&&`★${f.rate} 以上`,f.rc&&`至少 ${f.rc} 則評價`,f.verified&&"只看認證",f.kw&&`「${f.kw}」`,f.sort&&f.sort!=="top"&&SORTS[f.sort]].filter(Boolean);
 const jobFLabel=g=>[g.city&&(g.city+(g.dist||"")),g.trade,g.priced&&"有寫預算",g.kw&&`「${g.kw}」`,g.sort==="soon"&&"可立即開工優先"].filter(Boolean);
-const CREW_F0={city:"",dist:"",trade:"",kw:"",verified:false,sort:"top",rate:0,rc:0},JOB_F0={city:"",dist:"",trade:"",kw:"",sort:"new",priced:false};
 function fbar(kind){const l=kind==="crew"?crewFLabel(state.f):jobFLabel(state.jf);
   return `<div class="fbar"><a href="#notify" data-fedit="${kind}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>${l.length?esc(l.join("・")):"篩選條件：全部"}</span><b>修改 ›</b></a>${l.length?`<button type="button" class="fclear" data-fclear="${kind}" aria-label="清除篩選">✕</button>`:""}</div>`}
 function bindFbar(){
@@ -483,7 +504,7 @@ function bindFbar(){
 function viewSearch(){
   bar("找工班");
   $("#app").innerHTML=`${fbar("crew")}
-  <div class="meta-row"><span class="count" id="count"></span><span class="sample">＊範例工班，非真實資料</span></div>
+  <div class="meta-row"><span class="count" id="count"></span></div>
   <div class="list" id="list"></div>`;
   bindFbar();drawList();
 }
@@ -493,109 +514,112 @@ function drawList(){
   $("#list").innerHTML=r.length?r.map(card).join(""):`<div class="empty">這個條件下還沒有工班。<br><a href="#notify" data-fedit="crew">修改篩選條件</a></div>`;
   bindFbar();bindCards();
 }
+
 function bindCards(){document.querySelectorAll("[data-crew]").forEach(b=>{b.addEventListener("click",e=>{if(e.target.closest("[data-follow]"))return;openCrew(b.dataset.crew)});b.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target===b){e.preventDefault();openCrew(b.dataset.crew)}})})}
-function toggleFollow(kind,id){const k=kind==="crew"?"favs":"jfavs",on=state[k].includes(id);state[k]=on?state[k].filter(x=>x!==id):[id,...state[k]];save();toast(on?"已取消關注":"已加入關注，可在「關注」查看");return !on}
+function toggleFollow(kind,id){const k=kind==="crew"?"favs":"jfavs",on=state[k].includes(id);state[k]=on?state[k].filter(x=>x!==id):[id,...state[k]];
+  API.follow(kind,id,!on).catch(e=>{state[k]=on?[id,...state[k]]:state[k].filter(x=>x!==id);toast(ERR(e));route()});
+  toast(on?"已取消關注":"已加入關注，可在「關注」查看");return !on}
 function card(c){
   const rt=rating(c);
   const on=state.favs.includes(c.id);
   return `<div class="card" data-crew="${c.id}" role="button" tabindex="0">
     <div class="card-head">${av(c)}
       <div class="card-title"><h3>${esc(c.name)}</h3><div class="sub">${esc(c.cities.join("、"))}</div></div>${lg(c)}<div class="card-rate">${rt?`<b>${rt.toFixed(1)}</b> `:""}${starsHtml(rt||4)}</div></div>
-    <div class="badges">${c.top?'<span class="badge top">置頂</span>':""}${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}</span>${c.id.startsWith("m")?'<span class="badge mine">我的工班</span>':""}<span class="badge">${esc(c.avail)}</span></div>
+    <div class="badges">${c.top?'<span class="badge top">置頂</span>':""}${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}</span>${isMine(c)?'<span class="badge mine">我的工班</span>':""}${c.deleted?'<span class="badge">已停用</span>':""}<span class="badge">${esc(c.avail)}</span></div>
     <div class="chips">${c.trades.map(t=>`<span class="chip trade">${esc(t)}</span>`).join("")}${c.skills.slice(0,3).map(s=>`<span class="chip">${esc(s)}</span>`).join("")}</div>
     <div class="stats"><span>年資 <b>${c.years}</b> 年</span><span>實績 <b>${c.works.length}</b> 件</span><button type="button" class="follow${on?" on":""}" data-follow="crew:${c.id}" aria-pressed="${on}">${on?"♥ 已關注":"♡ 關注"}</button></div>
   </div>`;
 }
+const telHref=p=>"tel:"+String(p).replace(/\D/g,"");
+const lineHref=l=>"https://line.me/ti/p/~"+encodeURIComponent(String(l).trim().replace(/^@/,""));
 function openCrew(id){
-  const c=allCrews().find(x=>x.id===id); if(!c)return;
-  const see=canSee(id), left=state.plan==="free"&&state.unlocked.length<1, rt=rating(c), fav=state.favs.includes(id);
+  const c=DB.crews.find(x=>x.id===id); if(!c)return;
+  const rt=rating(c), fav=state.favs.includes(id), mine=isMine(c);
+  if(!mine&&!state.priv.hideViews&&!openCrew.seen.has(id)){openCrew.seen.add(id);API.event("view",id)}
   $("#overlay").innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
-    <div class="sheet-top"><button class="btn sm ghost follow${fav?" on":""}" id="fav">${fav?"♥ 已關注":"♡ 關注"}</button><span style="display:flex;gap:8px">${isAdmin()?`<button class="btn sm ghost" id="delCrew">刪除</button>`:""}<button class="btn sm ghost" id="close">關閉</button></span></div>
+    <div class="sheet-top"><button class="btn sm ghost follow${fav?" on":""}" id="fav">${fav?"♥ 已關注":"♡ 關注"}</button><button class="btn sm ghost" id="close">關閉</button></div>
     <div class="card-head">${av(c)}<div class="card-title"><h2>${esc(c.name)}</h2><div class="sub">負責人 ${esc(c.boss)}・<span class="star">★</span> ${rt?rt.toFixed(1):"尚無評價"}・年資 ${c.years} 年</div></div>${lg(c)}</div>
-    <div class="badges">${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}${c.tax?"・統編 "+esc(c.tax):""}</span><span class="badge">${esc(c.avail)}</span></div>
-    <p style="margin:0">${esc(c.intro)}</p>
+    <div class="badges">${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}${c.tax?"・統編 "+esc(c.tax):""}</span><span class="badge">${esc(c.avail)}</span>${c.deleted?'<span class="badge">已停用</span>':""}</div>
+    ${isAdmin()?`<div class="adminbar"><b>管理員</b><button class="btn sm ghost" data-adm="verified">${c.verified?"取消認證":"✓ 設為認證工班"}</button><button class="btn sm ghost" data-adm="top">${c.top?"取消置頂":"設為置頂"}</button><button class="btn sm ghost" data-adm="deleted">${c.deleted?"恢復工班":"停用工班"}</button></div>`:""}
+    <p style="margin:0;white-space:pre-line">${esc(c.intro)}</p>
     <div><div class="sec-title">專業項目</div><div class="chips" style="margin-top:6px">${c.trades.map(t=>`<span class="chip trade">${esc(t)}</span>`).join("")}${c.skills.map(s=>`<span class="chip">${esc(s)}</span>`).join("")}</div></div>
     <div><div class="sec-title">施工區域</div><p class="sub" style="margin:4px 0 0">${esc(areaText(c))}</p></div>
     <div><div class="sec-title"><span>施工實績</span><span>${c.works.length} 件</span></div>
-      ${c.works.length?`<div class="works" style="margin-top:6px">${c.works.map((w,i)=>`<div class="work">${w[2]?`<button type="button" class="ph pimg" data-zoom="${i}" aria-label="放大 ${esc(w[0])} 照片"><img src="${w[2]}" alt="${esc(w[0])}"></button>`:`<div class="ph" style="background:${PH[i%PH.length]}">${esc(w[0].slice(0,2))}</div>`}<div class="cap">${esc(w[0])}<span>${esc(w[1])} 完工</span></div></div>`).join("")}</div>`:`<p class="note">尚未上傳施工實績。</p>`}</div>
+      ${c.works.length?`<div class="works" style="margin-top:6px">${c.works.map((w,i)=>`<div class="work">${w[2]?`<button type="button" class="ph pimg" aria-label="放大 ${esc(w[0])} 照片"><img src="${esc(w[2])}" alt="${esc(w[0])}" loading="lazy"></button>`:`<div class="ph" style="background:${PH[i%PH.length]}">${esc(w[0].slice(0,2))}</div>`}<div class="cap">${esc(w[0])}<span>${esc(w[1])} 完工</span></div></div>`).join("")}</div>`:`<p class="note">尚未上傳施工實績。</p>`}</div>
     <div id="revBox">${reviewBlock(c)}</div>
     <div class="contact">
-      <div class="row"><span>電話</span><span class="${see?"":"locked"}">${see?esc(c.phone):"09xx-xxx-xxx"}</span></div>
-      <div class="row"><span>LINE</span><span class="${see?"":"locked"}">${see?esc(c.line):"xxxxxxxx"}</span></div>
+      <div class="row"><span>電話</span><span>${esc(c.phone)}</span></div>
+      <div class="row"><span>LINE</span><span>${esc(c.line)}</span></div>
     </div>
-    ${see?`<button class="btn full" id="copy">複製電話</button><p class="note">請自行撥打或加 LINE 聯繫。工班會在「查通知 › 誰聯絡我」看到你。</p>`:
-      !state.user?`<a class="btn full" href="#login" id="toLogin">登入後解鎖聯絡方式</a>`:
-      left?`<button class="btn full" id="unlock">使用本月免費額度解鎖（剩 1 次）</button>`:
-      `<a class="btn full" href="#plans">本月免費額度已用完，升級業主進階會員</a>`}
+    ${mine?`<p class="note">這是你的工班，業主看到的就是這個畫面。</p>`:`<div class="two"><a class="btn" href="${telHref(c.phone)}" data-contact="crew:${c.id}">撥打電話</a><a class="btn outline" href="${lineHref(c.line)}" target="_blank" rel="noopener" data-contact="crew:${c.id}">加 LINE</a></div>
+    <p class="note">工班會在「查通知 › 誰聯絡我」看到你。</p>`}
   </div></div>`;
   const close=()=>$("#overlay").innerHTML="";
   $("#close").onclick=close; $("#bg").onclick=e=>{if(e.target.id==="bg")close()};
   document.addEventListener("keydown",function k(e){if(e.key==="Escape"){close();document.removeEventListener("keydown",k)}});
-  $("#delCrew")&&($("#delCrew").onclick=e=>armDelete(e.currentTarget,()=>{delItem("crew",id);close();toast("已刪除「"+c.name+"」");route()}));
+  document.querySelectorAll("[data-adm]").forEach(b=>b.onclick=()=>armDelete(b,()=>busy(b,async()=>{const f=b.dataset.adm;
+    const patch=f==="deleted"?{deleted_at:c.deleted?null:new Date().toISOString()}:{[f]:!c[f]};
+    await API.update("crews",c.id,patch);await refresh();toast("已更新");openCrew(id);rerender()})));
   bindReview(c);
-  $("#fav").onclick=()=>{toggleFollow("crew",id);openCrew(id);const v=(location.hash||"#search").slice(1);if(v==="follow"||v==="search")route()};
-  $("#unlock")&&($("#unlock").onclick=()=>{state.unlocked.push(id);save();openCrew(id);toast("已解鎖聯絡方式")});
-  $("#toLogin")&&($("#toLogin").onclick=()=>{state.after=(location.hash||"#search").slice(1)});
-  $("#copy")&&($("#copy").onclick=()=>{navigator.clipboard?.writeText(c.phone).then(()=>toast("已複製電話"),()=>toast("無法複製，請長按號碼選取"))});
-  document.querySelectorAll('.sheet a').forEach(a=>a.addEventListener("click",close));
+  $("#fav").onclick=()=>{toggleFollow("crew",id);openCrew(id);rerender()};
+  document.querySelectorAll('.sheet a:not([data-contact])').forEach(a=>a.addEventListener("click",close));
 }
+openCrew.seen=new Set();
+// 撥打電話、加 LINE 會留下「聯絡」紀錄（同一天同一人只算一次）
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("[data-contact]");if(!a)return;const [k,id]=a.dataset.contact.split(":");
+  if(k==="crew")API.event("contact",id);else API.event("contact",null,id);
+  state.contacted=[{crew_id:k==="crew"?id:null,job_id:k==="job"?id:null,created_at:new Date().toISOString()},...state.contacted]});
+// 只在列表類頁面重畫，避免打字到一半被洗掉
+function rerender(){const v=(location.hash||"#search").slice(1);if(["search","follow","jobs","me-crew","me-contacts","me-favs","me-jobs"].includes(v)&&!$("form.panel #jTitle"))route(true)}
 
-function reviewBlock(c){const r=revs(c),n=r.length,avg=rating(c),mine=state.user&&(state.myReviews[c.id]||[]).find(x=>x[4]===state.user.phone);
+function reviewBlock(c){const r=revs(c),n=r.length,avg=rating(c),mine=r.find(x=>x[4]===uid());
   const dist=[5,4,3,2,1].map(k=>[k,r.filter(x=>x[1]===k).length]);
   return `<div class="sec-title"><span>評價</span><span>${n} 則</span></div>
   <div class="rsum">
     <div class="ravg"><b>${n?avg.toFixed(1):"—"}</b>${starsHtml(avg,18)}<span class="sub">${n} 則評價</span></div>
     <div class="rbars">${dist.map(([k,v])=>`<div class="rbar"><span>${k}</span><i><em style="width:${n?Math.round(v/n*100):0}%"></em></i><span class="sub">${v}</span></div>`).join("")}</div>
   </div>
-  <div class="rform">
+  ${isMine(c)?"":`<div class="rform">
     <div class="sub">${mine?"修改你的評價":"留下你的評價"}</div>
     <div class="pick" role="radiogroup" aria-label="選擇星等">${[1,2,3,4,5].map(i=>`<button type="button" data-star="${i}" aria-label="${i} 顆星" class="${mine&&mine[1]>=i?"on":""}">★</button>`).join("")}</div>
-    <textarea id="revText" placeholder="分享施工品質、準時程度、溝通與價格（選填）">${mine?esc(mine[2]):""}</textarea>
+    <textarea id="revText" maxlength="300" placeholder="分享施工品質、準時程度、溝通與價格（選填）">${mine?esc(mine[2]):""}</textarea>
     <button type="button" class="btn sm" id="revSend">${mine?"更新評價":"送出評價"}</button>
-  </div>
+  </div>`}
   ${n?`<div class="reviews">${r.map(x=>`<div class="review"><div class="who"><span>${esc(x[0])}${x[3]?`・${esc(x[3])}`:""}</span>${starsHtml(x[1])}</div>${x[2]?esc(x[2]):'<span class="sub">（只給星等，沒有留言）</span>'}</div>`).join("")}</div>`:`<p class="note">還沒有評價，成為第一個評價的人吧。</p>`}`}
-function bindReview(c){const box=$("#revBox");if(!box)return;let pick=0;const mine=state.user&&(state.myReviews[c.id]||[]).find(x=>x[4]===state.user.phone);if(mine)pick=mine[1];
+function bindReview(c){const box=$("#revBox");if(!box||!$("#revSend"))return;let pick=0;const mine=revs(c).find(x=>x[4]===uid());if(mine)pick=mine[1];
   const paint=()=>box.querySelectorAll("[data-star]").forEach(b=>b.classList.toggle("on",+b.dataset.star<=pick));
   box.querySelectorAll("[data-star]").forEach(b=>b.onclick=()=>{pick=+b.dataset.star;paint()});
-  $("#revSend").onclick=()=>{
-    if(!state.user){state.after=(location.hash||"#search").slice(1);toast("請先登入再留下評價");$("#overlay").innerHTML="";location.hash="login";return}
-    if(!pick){toast("請先點選 1 到 5 顆星");return}
-    if(c.id.startsWith("m")&&state.myCrews.some(x=>x.id===c.id)&&state.user.role!=="admin"){toast("不能評價自己的工班");return}
-    const d=new Date(),date=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
-    const list=(state.myReviews[c.id]||[]).filter(x=>x[4]!==state.user.phone);
-    state.myReviews[c.id]=[[state.user.name,pick,$("#revText").value.trim().slice(0,300),date,state.user.phone],...list];save();
-    box.innerHTML=reviewBlock(c);bindReview(c);toast("感謝你的評價！");
-    const v=(location.hash||"#search").slice(1);if(v==="search")drawList()};}
+  $("#revSend").onclick=e=>{if(!pick){toast("請先點選 1 到 5 顆星");return}
+    busy(e.currentTarget,async()=>{await API.review(c.id,pick,$("#revText").value.trim().slice(0,300));await refresh();
+      const nc=DB.crews.find(x=>x.id===c.id);box.innerHTML=reviewBlock(nc);bindReview(nc);toast("感謝你的評價！");rerender()})}}
 
 /* ===== 查通知 ===== */
 function viewNotify(){
   bar("查通知");
   const t=state.ntab;
   $("#app").innerHTML=`
-  <a class="promo" href="#plans"><div><b>工班進階會員<br><em>置頂曝光・接案更快</em></b><span>看完整訪客名單與業主電話</span></div><div class="pmark" aria-label="1998"><span class="one">1</span>998</div><small>廣告版位</small></a>
   <div class="seg" role="tablist">${[["contact","誰聯絡我"],["viewers","誰看過我"],["subs","篩選條件"]].map(([k,l])=>`<button role="tab" data-nt="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
   <div id="nbody"></div>`;
   document.querySelectorAll("[data-nt]").forEach(b=>b.onclick=()=>{state.ntab=b.dataset.nt;viewNotify()});
   const nb=$("#nbody");
-  if(!state.user){nb.innerHTML=`<div class="gate"><div>尚未登入</div><div>請先登入以使用此功能</div><a class="btn outline" href="#login" id="gl">登入/註冊</a></div>`;$("#gl").onclick=()=>state.after="notify";return}
-  if(!state.seen){state.seen=true;save();renderTabs("notify")}
-  const n=N();
+  const hasThings=myCrews().length||myJobs().length;
+  const item=x=>`<div class="nitem${x.kind==="contact"&&(!state.seenAt||x.at>state.seenAt)?" unread":""}"><div class="avatar">${esc((x.actor_name||"會")[0])}</div><div class="body"><b>${esc(x.actor_name)}</b> ${x.kind==="contact"?(x.target_kind==="job"?`想聯絡你的需求「${esc(x.target)}」`:`點了你的電話或 LINE（${esc(x.target)}）`):`看過${x.target_kind==="job"?"你的需求":"你的工班"}「${esc(x.target)}」`}<div class="sub">${esc([ROLE[x.actor_role],x.actor_city].filter(Boolean).join("・"))}</div></div><span class="time">${esc(ago(x.at))}</span></div>`;
   if(t==="contact"){
-    nb.innerHTML=`<p class="lede">${isCrew()?"業主解鎖你的聯絡方式或傳送邀請時，會出現在這裡。":"工班回覆你的工程需求時，會出現在這裡。"} <span class="sample">（範例通知）</span></p>
-    <div class="nlist">${n.contact.map(x=>`<div class="nitem${x[4]?" unread":""}"><div class="avatar">${esc(x[0][0])}</div><div class="body"><b>${esc(x[0])}</b> ${esc(x[1])}<div class="sub">${esc(x[2])}</div></div><span class="time">${esc(x[3])}</span></div>`).join("")}</div>`;
+    const list=state.events.filter(x=>x.kind==="contact");
+    nb.innerHTML=`<p class="lede">${isCrew()?"業主點了你的電話或 LINE 時，會出現在這裡。":"有人點了你的工班或需求的聯絡方式時，會出現在這裡。"}</p>
+    <div class="nlist">${list.length?list.map(item).join(""):`<div class="subrow"><span class="note">${hasThings?"還沒有人聯絡你，完整的工班資料和施工照片可以增加被聯絡的機會。":"你還沒有工班檔案或工程需求，到「關於我」建立後就會收到通知。"}</span></div>`}</div>`;
+    const newest=list[0]&&list[0].at;if(newest&&newest!==state.seenAt){state.seenAt=newest;save();renderTabs("notify")}
   }else if(t==="viewers"){
-    const paid=state.plan!=="free", show=paid?n.viewers.length:2;
-    nb.innerHTML=`<div class="kpi"><div><b>${n.viewers.length}</b><span>近 7 天被查看</span></div><div><b>${n.contact.length}</b><span>被聯絡</span></div><div><b>${state.subs.length}</b><span>篩選條件</span></div></div>
-    <p class="lede">${isCrew()?"看過你工班檔案的業主":"看過你工程需求的工班"} <span class="sample">（範例資料）</span></p>
-    <div class="nlist">${n.viewers.map((x,i)=>`<div class="nitem"><div class="avatar">${i<show?esc(x[0][0]):"？"}</div><div class="body ${i<show?"":"blur"}"><b>${esc(x[0])}</b><div class="sub">${esc(x[1])}・${esc(x[2])}</div></div><span class="time">${esc(x[3])}</span></div>`).join("")}</div>
-    ${paid?"":`<a class="btn full" style="margin-top:12px" href="#plans">升級進階會員，看完整名單</a>`}`;
+    const list=state.events.filter(x=>x.kind==="view"),week=list.filter(x=>Date.now()-new Date(x.at)<7*864e5).length;
+    nb.innerHTML=`<div class="kpi"><div><b>${week}</b><span>近 7 天被查看</span></div><div><b>${state.events.filter(x=>x.kind==="contact").length}</b><span>被聯絡（60 天）</span></div><div><b>${state.subs.length}</b><span>篩選條件</span></div></div>
+    <p class="lede">最近 60 天看過你工班或需求的會員。</p>
+    <div class="nlist">${list.length?list.map(item).join(""):`<div class="subrow"><span class="note">還沒有紀錄。</span></div>`}</div>`;
   }else{
-    const k=state.fkind||(isCrew()?"job":"crew"),f=state.f,g=state.jf,max=state.plan==="free"?3:99;
+    const k=state.fkind||(isCrew()?"job":"crew"),f=state.f,g=state.jf;
     const sel=(id,list,v)=>`<select id="${id}">${list.map(([val,l])=>`<option value="${val}"${String(v||"")===String(val)?" selected":""}>${l}</option>`).join("")}</select>`;
     nb.innerHTML=`<div class="seg2" role="tablist" style="margin-bottom:12px"><button type="button" data-fk="crew" aria-selected="${k==="crew"}">找工班的篩選</button><button type="button" data-fk="job" aria-selected="${k==="job"}">找工作的篩選</button></div>
     ${k==="crew"?`<div class="filters">
       <label class="f">縣市<select id="fCity">${opts(CITIES,f.city,"全部縣市")}</select></label>
-      <label class="f">行政區<select id="fDist"${f.city?"":" disabled"}>${opts(districtsOf(f.city),f.dist,f.city?"全區":"先選縣市")}</select></label>
       <label class="f">專業項目<select id="fTrade">${opts(allTrades(),f.trade,"全部項目")}</select></label>
       <label class="f">排序${sel("fSort",Object.entries(SORTS),f.sort)}</label>
       <label class="f">評價${sel("fRate",[["0","全部評價"],["4.5","★ 4.5 以上"],["4","★ 4 以上"],["3","★ 3 以上"]],f.rate||0)}</label>
@@ -612,86 +636,75 @@ function viewNotify(){
     </div>`}
     <div class="factions"><button type="button" class="btn ghost" id="fReset">清除</button><button type="button" class="btn" id="fGo"></button></div>
     <h2 style="margin:18px 0 4px;font-size:16px">儲存的篩選條件</h2>
-    <p class="lede">存起來的條件有新的工班或案件時會通知你，點「套用」可直接使用。</p>
+    <p class="lede">把常用的條件存起來，點「套用」就能直接使用。</p>
     <div class="nlist" id="subList">${state.subs.length?state.subs.map((s,i)=>{const m=subMatches(s).length;return `<div class="subrow"><div class="body"><b>${esc(subLabel(s))}</b><div class="sub">目前符合 ${m} ${subType(s)==="job"?"件需求":"組工班"}</div></div><button class="btn sm ghost" data-go="${i}">套用</button><button class="btn sm ghost" data-del="${i}" aria-label="刪除">刪除</button></div>`}).join(""):`<div class="subrow"><span class="note">還沒有儲存的條件。</span></div>`}</div>
-    <button type="button" class="btn outline full" id="fSave" style="margin-top:10px">＋ 儲存目前條件，有新資料通知我</button>
-    <p class="note">${state.plan==="free"?`免費會員可儲存 ${max} 組（已用 ${state.subs.length} 組）`:"進階會員不限組數"}</p>`;
+    <button type="button" class="btn outline full" id="fSave" style="margin-top:10px">＋ 儲存目前條件</button>`;
     document.querySelectorAll("[data-fk]").forEach(b=>b.onclick=()=>{state.fkind=b.dataset.fk;viewNotify()});
     const cur=()=>k==="crew"?state.f:state.jf;
     const count=()=>{$("#fGo").textContent=k==="crew"?`看結果（${crewsFiltered(state.f).length} 組工班）`:`看結果（${jobsFiltered(state.jf).length} 件）`};
     const upd=()=>{const o=cur(),city=$("#fCity").value,cityChanged=city!==o.city;
-      Object.assign(o,{city,dist:cityChanged?"":$("#fDist").value,trade:$("#fTrade").value,kw:$("#fKw").value.trim(),sort:$("#fSort").value});
+      Object.assign(o,{city,dist:cityChanged||!$("#fDist")?"":$("#fDist").value,trade:$("#fTrade").value,kw:$("#fKw").value.trim(),sort:$("#fSort").value});
       if(k==="crew")Object.assign(o,{rate:+$("#fRate").value,rc:+$("#fRc").value,verified:$("#fVer").checked});else o.priced=$("#fVer").checked;
-      save();store.set("jf",state.jf);
-      if(cityChanged){$("#fDist").disabled=!city;$("#fDist").innerHTML=opts(districtsOf(city),"",city?"全區":"先選縣市")}
+      save();
+      if(cityChanged&&$("#fDist")){$("#fDist").disabled=!city;$("#fDist").innerHTML=opts(districtsOf(city),"",city?"全區":"先選縣市")}
       count()};
     document.querySelectorAll("#nbody .filters select,#nbody .filters input[type=checkbox]").forEach(x=>x.addEventListener("change",upd));
     $("#fKw").addEventListener("input",upd);count();
     $("#fGo").onclick=()=>goTo(k==="crew"?"search":"jobs");
-    $("#fReset").onclick=()=>{if(k==="crew")state.f={...CREW_F0};else state.jf={...JOB_F0};save();store.set("jf",state.jf);viewNotify();toast("已清除篩選")};
-    $("#fSave").onclick=()=>{const o=cur();addSub({type:k,city:o.city,dist:o.dist,trade:o.trade})};
-    document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{state.subs.splice(+b.dataset.del,1);save();viewNotify();toast("已刪除篩選條件")});
+    $("#fReset").onclick=()=>{if(k==="crew")state.f={...CREW_F0};else state.jf={...JOB_F0};save();viewNotify();toast("已清除篩選")};
+    $("#fSave").onclick=e=>{const o=cur();addSub({type:k,city:o.city,dist:k==="job"?o.dist:"",trade:o.trade},e.currentTarget)};
+    document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>busy(b,async()=>{const s=state.subs[+b.dataset.del];await API.remove("saved_filters",s.id);state.subs=state.subs.filter(x=>x!==s);viewNotify();toast("已刪除篩選條件")}));
     document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{const s=state.subs[+b.dataset.go];
-      if(subType(s)==="job"){state.jf={...JOB_F0,city:s.city,dist:s.dist,trade:s.trade};store.set("jf",state.jf);goTo("jobs")}else{state.f={...CREW_F0,city:s.city,dist:s.dist,trade:s.trade};save();goTo("search")}});
+      if(subType(s)==="job"){state.jf={...JOB_F0,city:s.city,dist:s.dist,trade:s.trade};save();goTo("jobs")}else{state.f={...CREW_F0,city:s.city,trade:s.trade};save();goTo("search")}});
   }
 }
-function addSub(s){
-  if(!state.user){state.after="notify";state.ntab="subs";toast("請先登入再儲存條件");location.hash="login";return}
+function addSub(s,btn){
   if(!s.city&&!s.trade){toast("請至少選擇縣市或專業項目");return}
-  if(state.plan==="free"&&state.subs.length>=3){toast("免費會員最多 3 組，升級可不限");return}
+  if(state.subs.length>=20){toast("最多可儲存 20 組條件");return}
   if(state.subs.some(x=>subType(x)===subType(s)&&x.city===s.city&&x.dist===s.dist&&x.trade===s.trade)){toast("這組條件已經儲存過了");return}
-  state.subs.push(s);save();toast("已儲存：「"+subLabel(s)+"」");
-  if((location.hash||"").slice(1)==="notify")viewNotify();
+  busy(btn,async()=>{const row={id:newId(),...s};await API.insert("saved_filters",row);state.subs.push(row);toast("已儲存：「"+subLabel(s)+"」");
+    if((location.hash||"").slice(1)==="notify")viewNotify()});
 }
 
-/* ===== 登入 ===== */
-// 換頁：網址已經是同一頁時 hashchange 不會觸發，直接重畫
+/* ===== 登入 / 註冊：1 帳號密碼 → 2 選身分 → 3 依身分填資料 ===== */
 const goTo=h=>{if((location.hash||"#search").slice(1)===h)route();else location.hash=h};
-/* ===== 第一次進入：1 註冊/登入 → 2 選身分 → 3 依身分填資料 ===== */
-const pwHash=s=>{let h=5381;for(const ch of "1998:"+s)h=(h*33^ch.charCodeAt(0))>>>0;return h.toString(36)};
-const accounts=()=>store.get("accounts",{});
-const saveAcc=a=>store.set("accounts",a);
+const pending=()=>!state.user?"":!state.user.role?"role":!state.user.onboarded?"info":"";
 function authShell(inner){
   $("#app").innerHTML=`<div class="auth"><div class="auth-brand"><div class="auth-logo"><span class="one">1</span>998</div><div class="auth-slogan">找工班・找工作・更簡單</div></div>${inner}</div>`;
 }
 function viewLogin(){
-  const u=state.user;
-  if(u&&u.pending==="role")return viewPickRole();
-  if(u&&u.pending==="info")return viewOnboardInfo();
-  if(u){goTo("search");return}
+  const p=pending();
+  if(p==="role")return viewPickRole();
+  if(p==="info")return viewOnboardInfo();
+  if(state.user){goTo("search");return}
   const mode=state.authMode||"login";
   authShell(`<form class="panel" id="lf" novalidate>
     <div class="seg2" role="tablist"><button type="button" role="tab" data-m="login" aria-selected="${mode==="login"}">登入</button><button type="button" role="tab" data-m="reg" aria-selected="${mode==="reg"}">註冊新帳號</button></div>
-    ${mode==="admin"?`<p class="lede" style="margin:0">管理員登入</p>`:`<label class="f">帳號（手機號碼）<input id="lPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" autocomplete="username" data-digits></label>`}
+    <label class="f">帳號（手機號碼）<input id="lPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" autocomplete="username" data-digits></label>
     <label class="f">密碼<input id="lPw" type="password" autocomplete="${mode==="reg"?"new-password":"current-password"}" placeholder="${mode==="reg"?"至少 6 碼":"請輸入密碼"}"></label>
-    ${mode==="reg"?`<label class="f">確認密碼<input id="lPw2" type="password" autocomplete="new-password" placeholder="再輸入一次"></label>`:""}
+    ${mode==="reg"?`<label class="f">確認密碼<input id="lPw2" type="password" autocomplete="new-password" placeholder="再輸入一次"></label>
+    <label class="chk"><input type="checkbox" id="lAgree">我已閱讀並同意 <a href="#terms">服務條款與隱私權政策</a></label>`:""}
     <p class="note" id="lErr" style="color:var(--warn)" hidden></p>
     <button class="btn" type="submit">${mode==="reg"?"下一步":"登入"}</button>
-    <div class="auth-foot">${mode==="admin"?`<a href="#" data-m="login">‹ 回一般登入</a>`:`<a href="#" data-m="admin">管理員登入</a>`}</div>
-  </form>
-  <p class="note" style="text-align:center;margin-top:12px">原型階段帳號只存在這台裝置。管理員測試密碼：1998admin</p>`);
+    ${mode==="login"?`<div class="auth-foot"><a href="#" id="forgot">忘記密碼？</a></div><p class="note" id="forgotNote" hidden style="text-align:center;margin:0">${support()}，核對身分後會幫你重設密碼。</p>`:""}
+  </form>`);
   const err=m=>{$("#lErr").hidden=false;$("#lErr").textContent=m};
   $("#lf").querySelectorAll("[data-m]").forEach(b=>b.onclick=ev=>{ev.preventDefault();state.authMode=b.dataset.m;viewLogin()});
+  $("#forgot")&&($("#forgot").onclick=ev=>{ev.preventDefault();$("#forgotNote").hidden=false});
   $("#lf").onsubmit=ev=>{ev.preventDefault();
-    const pw=$("#lPw").value;
-    if(mode==="admin"){if(pw!=="1998admin")return err("管理員密碼錯誤");state.user={role:"admin",name:"管理員",phone:""};state.seen=false;save();toast("管理員登入成功");goTo("admin");return}
-    const phone=$("#lPhone").value.trim(),acc=accounts();
+    const pw=$("#lPw").value,phone=$("#lPhone").value.trim();
     if(!/^09\d{8}$/.test(phone))return err("帳號請輸入 10 位數手機號碼，例如 0912345678");
     if(mode==="reg"){
-      if(acc[phone])return err("這個手機號碼已經註冊過，請改用登入");
       if(pw.length<6)return err("密碼至少 6 碼");
       if(pw!==$("#lPw2").value)return err("兩次輸入的密碼不一樣");
-      acc[phone]={pw:pwHash(pw),created:Date.now()};saveAcc(acc);
-      state.user={phone,name:"",role:"",pending:"role"};state.seen=false;save();viewPickRole();return;
-    }
-    const a=acc[phone];
-    if(!a||a.pw!==pwHash(pw))return err("帳號或密碼錯誤");
-    state.user=a.user?{...a.user}:{phone,name:"",role:"",pending:"role"};state.seen=false;save();
-    if(state.user.pending)return viewLogin();
-    toast("登入成功，歡迎 "+state.user.name);goTo("search");
+      if(!$("#lAgree").checked)return err("請先勾選同意服務條款與隱私權政策");
+    }else if(!pw)return err("請輸入密碼");
+    busy(ev.submitter||$("#lf button[type=submit]"),async()=>{
+      try{const s=mode==="reg"?await API.signUp(phone,pw):await API.signIn(phone,pw);await afterLogin(s.user.id)}catch(e){err(ERR(e));return}
+      if(!pending()){toast("登入成功，歡迎 "+state.user.name);goTo("search")}else route();
+    });
   };
 }
-function syncAccount(){const u=state.user;if(!u||!u.phone||u.role==="admin")return;const acc=accounts();if(acc[u.phone]){acc[u.phone].user={...u};saveAcc(acc)}}
 function viewPickRole(){
   authShell(`<div class="panel">
     <div class="steps"><span class="on">1 帳號</span><span class="on">2 選擇身分</span><span>3 基本資料</span></div>
@@ -701,10 +714,10 @@ function viewPickRole(){
       <button type="button" data-role="owner"><b>我是業主</b><small>屋主、店家、物業：找工班、發布工程需求</small></button>
       <button type="button" data-role="biz"><b>營造／統包</b><small>要找工班，也要找案子</small></button>
     </div>
-    <div class="auth-foot"><a href="#" id="cancelReg">‹ 回登入</a></div>
+    <div class="auth-foot"><a href="#" id="cancelReg">‹ 登出</a></div>
   </div>`);
-  document.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>{state.user.role=b.dataset.role;state.user.pending="info";save();viewOnboardInfo()});
-  $("#cancelReg").onclick=ev=>{ev.preventDefault();state.user=null;save();viewLogin()};
+  document.querySelectorAll("[data-role]").forEach(b=>b.onclick=()=>busy(b,async()=>{await API.saveProfile(uid(),{role:b.dataset.role});state.user.role=b.dataset.role;viewOnboardInfo()}));
+  $("#cancelReg").onclick=ev=>{ev.preventDefault();logout()};
 }
 function viewOnboardInfo(){
   const u=state.user;
@@ -714,11 +727,11 @@ function viewOnboardInfo(){
     <div class="steps"><span class="on">1 帳號</span><span class="on">2 選擇身分</span><span class="on">3 基本資料</span></div>
     <h2 style="margin:0">${biz?"營造／統包基本資料":"業主基本資料"}</h2>
     <div class="uploads" style="grid-template-columns:1fr"><label class="up"><input type="file" id="oPhoto" accept="image/*" aria-label="上傳大頭貼"><span class="pv round" id="pvO">🙂</span><b>大頭貼（選填）</b></label></div>
-    ${biz?`<label class="f">公司名稱<input id="oCo" placeholder="例如：築本營造有限公司"></label>
+    ${biz?`<label class="f">公司名稱<input id="oCo" maxlength="60" placeholder="例如：築本營造有限公司"></label>
     <label class="f">統一編號<input id="oTax" inputmode="numeric" maxlength="8" placeholder="8 位數字" data-digits></label>`:""}
-    <label class="f">${biz?"聯絡人":"稱呼"}<input id="oName" placeholder="例如：陳先生"></label>
+    <label class="f">${biz?"聯絡人":"稱呼"}<input id="oName" maxlength="30" placeholder="例如：陳先生"></label>
     <label class="f">手機<input value="${esc(u.phone)}" disabled></label>
-    <label class="f">LINE ID（選填）<input id="oLine" autocapitalize="off" autocorrect="off" placeholder="方便工班聯絡你"></label>
+    <label class="f">LINE ID（選填）<input id="oLine" maxlength="60" autocapitalize="off" autocorrect="off" placeholder="方便工班聯絡你"></label>
     <label class="f">所在縣市<select id="oCity"><option value="">請選擇</option>${CITIES.map(c=>`<option>${c}</option>`).join("")}</select></label>
     <p class="note" id="oErr" style="color:var(--warn)" hidden></p>
     <button class="btn" type="submit">完成註冊，開始使用</button>
@@ -726,15 +739,20 @@ function viewOnboardInfo(){
   </form>`);
   let photo="";
   $("#oPhoto").onchange=ev=>imgToData(ev.target.files[0],320,d=>{photo=d;$("#pvO").innerHTML=`<img src="${d}" alt="大頭貼預覽">`});
-  $("#backRole").onclick=ev=>{ev.preventDefault();u.pending="role";save();viewPickRole()};
+  $("#backRole").onclick=ev=>{ev.preventDefault();busy(null,async()=>{await API.saveProfile(uid(),{role:null});u.role="";viewPickRole()})};
   $("#obf").onsubmit=ev=>{ev.preventDefault();
     const name=$("#oName").value.trim(),city=$("#oCity").value,co=biz?$("#oCo").value.trim():"",tax=biz?$("#oTax").value.trim():"";
     const miss=[biz&&!co&&"公司名稱",biz&&!/^\d{8}$/.test(tax)&&"8 位數統一編號",!name&&(biz?"聯絡人":"稱呼"),!city&&"所在縣市"].filter(Boolean);
     if(miss.length){$("#oErr").hidden=false;$("#oErr").textContent="請填寫："+miss.join("、");return}
-    Object.assign(u,{name:biz?co:name,contact:name,line:$("#oLine").value.trim(),city,tax,photo:photo||u.photo||""});delete u.pending;
-    state.f={...state.f,city,dist:""};save();toast("註冊完成，歡迎 "+u.name);goTo("search");
+    busy($("#obf button[type=submit]"),async()=>{
+      const photo_url=await up(photo);
+      const patch={name:biz?co:name,contact:name,line:$("#oLine").value.trim(),city,tax,photo_url,onboarded:true};
+      await API.saveProfile(uid(),patch);Object.assign(u,mapProfile({...u,...patch,id:u.id,phone:u.phone,role:u.role,is_admin:u.is_admin}));
+      state.f={...state.f,city};save();toast("註冊完成，歡迎 "+u.name);goTo("search");
+    });
   };
 }
+async function logout(){try{await API.signOut()}catch(e){}state.user=null;state.authMode="login";DB.crews=[];DB.jobs=[];toast("已登出");route()}
 
 /* ===== 關於我 ===== */
 const MI={
@@ -750,90 +768,102 @@ const MI={
   out:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M10 5H5v14h5M14 8l4 4-4 4M18 12H9"/></svg>'
 };
 const HELMET='<svg viewBox="0 0 48 48"><path d="M8 30a16 16 0 0 1 32 0z" fill="#f6b512"/><path d="M20 15h8v15h-8z" fill="#ffd24d"/><rect x="5" y="29" width="38" height="5" rx="2.5" fill="#e08a00"/><path d="M14 36c1.5 5 5.5 8 10 8s8.5-3 10-8z" fill="#f1c9a5"/></svg>';
+
 function viewMe(){
   bar("關於我");const u=state.user;
-  const mine=state.myCrews[0];
+  const mine=myCrews()[0];
   $("#app").innerHTML=`
-  <div class="mehead">${u?`<label class="av" title="更換大頭貼">${u.photo?`<img src="${u.photo}" alt="我的大頭貼">`:HELMET}<input type="file" id="mePhoto" accept="image/*" aria-label="更換大頭貼"><span class="cam">＋</span></label>`:`<div class="av">${HELMET}</div>`}${u?`<div class="who">${esc(u.name)}<small>${ROLE[u.role]}・${esc(PLANS.find(p=>p.id===state.plan).name)}・${esc(u.phone)}</small></div>`:`<a href="#login" id="ml">登入/新會員註冊 ›</a>`}</div>
+  <div class="mehead"><label class="av" title="更換大頭貼">${u.photo?`<img src="${esc(u.photo)}" alt="我的大頭貼">`:HELMET}<input type="file" id="mePhoto" accept="image/*" aria-label="更換大頭貼"><span class="cam">＋</span></label><div class="who">${esc(u.name||"會員")}<small>${ROLE[u.role]||""}${isAdmin()?"・管理員":""}・${esc(u.phone)}</small></div></div>
   <div class="quickgrid">
     <a href="#me-contacts">${MI.contacts}聯絡紀錄</a>
     <a href="#me-jobs">${MI.myjobs}我的需求</a>
-    <a href="#plans">${MI.crown.replace('fill="currentColor"','fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"')}會員方案</a>
-    <a href="#notify" id="qsub">${MI.subs}訂閱條件</a>
+    <a href="#follow">${MI.favs}關注</a>
+    <a href="#notify" id="qsub">${MI.subs}篩選條件</a>
   </div>
   <div class="menu">
-    ${isAdmin()?`<a href="#admin"><span class="ic" style="background:#d6453d">${MI.lock}</span><span class="t">管理後台<small>管理工班、工程需求與專業項目</small></span><span class="chev">›</span></a>`:""}
-    <a href="#me-crew"><span class="ic" style="background:#f6b512">${MI.file}</span><span class="t">我的工班檔案<small>${mine?esc(mine.name):"工班免費註冊、登記區域與專業項目"}</small></span><span class="chev">›</span></a>
+    ${isAdmin()?`<a href="#admin"><span class="ic" style="background:#d6453d">${MI.lock}</span><span class="t">管理後台<small>工班認證、停用、會員密碼重設</small></span><span class="chev">›</span></a>`:""}
+    <a href="#me-crew"><span class="ic" style="background:#f6b512">${MI.file}</span><span class="t">我的工班檔案<small>${mine?esc(mine.name)+"・點此修改資料":"工班免費註冊、登記區域與專業項目"}</small></span><span class="chev">›</span></a>
     <a href="#me-works"><span class="ic" style="background:#2fb5a8">${MI.photo}</span><span class="t">施工實績<small>上傳完工照片給業主看</small></span><span class="chev">›</span></a>
-    <a href="#plans"><span class="ic" style="background:#ef6c00">${MI.crown}</span><span class="t">會員方案<small>${esc(PLANS.find(p=>p.id===state.plan).name)}</small></span><span class="chev">›</span></a>
     <a href="#me-privacy"><span class="ic" style="background:#5cb85c">${MI.lock}</span><span class="t">隱私設定</span><span class="chev">›</span></a>
-    <a href="#me-help"><span class="ic" style="background:#3b6fd8">${MI.help}</span><span class="t">帳號與協助<small>常見問題、聯絡客服</small></span><span class="chev">›</span></a>
-    ${u?`<button id="logout"><span class="ic" style="background:#6b7280">${MI.out}</span><span class="t">登出</span></button>`:""}
+    <a href="#me-help"><span class="ic" style="background:#3b6fd8">${MI.help}</span><span class="t">帳號與協助<small>常見問題、聯絡客服、服務條款</small></span><span class="chev">›</span></a>
+    <button id="logout"><span class="ic" style="background:#6b7280">${MI.out}</span><span class="t">登出</span></button>
   </div>
   <p class="ver">1998 工班媒合・版本 ${APP_VERSION}・${APP_UPDATED} 更新<br><button class="btn sm ghost" id="chkUpd" style="margin-top:8px">檢查更新</button></p>`;
   $("#chkUpd").onclick=()=>{toast("正在檢查新版本…");if(window.checkForUpdate)window.checkForUpdate();else setTimeout(()=>location.reload(),800)};
-  $("#ml")&&($("#ml").onclick=()=>state.after="me");
-  $("#mePhoto")&&($("#mePhoto").onchange=e=>imgToData(e.target.files[0],320,d=>{state.user.photo=d;state.myCrews.forEach(c=>{if(!c.photo)c.photo=d});save();viewMe();toast("已更新大頭貼")}));
+  $("#mePhoto").onchange=e=>imgToData(e.target.files[0],320,d=>busy(null,async()=>{const url=await up(d);await API.saveProfile(uid(),{photo_url:url});state.user.photo=url;viewMe();toast("已更新大頭貼")}));
   $("#qsub").onclick=()=>{state.ntab="subs"};
-  $("#logout")&&($("#logout").onclick=()=>{state.user=null;state.authMode="login";save();toast("已登出");route()});
+  $("#logout").onclick=logout;
 }
 function viewMeContacts(){
   bar("聯絡紀錄","me");
-  const list=allCrews().filter(c=>state.unlocked.includes(c.id)||(state.plan!=="free"&&state.favs.includes(c.id)));
-  $("#app").innerHTML=`<p class="lede">你解鎖過聯絡方式的工班。</p><div class="list">${list.length?list.map(card).join(""):`<div class="empty">還沒有聯絡紀錄。到<a href="#search">找工班</a>點開工班即可解鎖聯絡方式。</div>`}</div>`;bindCards();
-}
-function viewMeFavs(){
-  bar("收藏工班","me");const list=allCrews().filter(c=>state.favs.includes(c.id));
-  $("#app").innerHTML=`<div class="list">${list.length?list.map(card).join(""):`<div class="empty">還沒有收藏。在工班頁按「☆ 收藏」就會出現在這裡。</div>`}</div>`;bindCards();
+  const ids=[...new Set(state.contacted.map(x=>x.crew_id).filter(Boolean))],list=ids.map(id=>allCrews().find(c=>c.id===id)).filter(Boolean);
+  const jids=[...new Set(state.contacted.map(x=>x.job_id).filter(Boolean))],jl=jids.map(id=>allJobs().find(j=>j.id===id)).filter(Boolean);
+  $("#app").innerHTML=`<p class="lede">你撥過電話或加過 LINE 的工班與需求。</p><div class="list">${list.length||jl.length?list.map(card).join("")+jl.map(jobCard).join(""):`<div class="empty">還沒有聯絡紀錄。到<a href="#search">找工班</a>點開工班，就能直接撥打電話或加 LINE。</div>`}</div>`;bindCards();
 }
 function viewMeJobs(){
-  bar("我的需求","me");
-  $("#app").innerHTML=`<div class="list">${state.myJobs.length?state.myJobs.map(jobCard).join(""):`<div class="empty">還沒有發布工程需求。<br><a href="#jobs">到「找工作」發布第一筆需求</a></div>`}</div>`;
+  bar("我的需求","me");const l=myJobs();
+  $("#app").innerHTML=`<div class="list">${l.length?l.map(jobCard).join(""):`<div class="empty">還沒有發布工程需求。<br><a href="#jobs">到「找工作」發布第一筆需求</a></div>`}</div>`;
 }
 function viewMeWorks(){
-  bar("施工實績","me");const c=state.myCrews[0];
+  bar("施工實績","me");const c=myCrews()[0];
   if(!c){$("#app").innerHTML=`<div class="empty">你還沒有工班檔案。<br><a href="#me-crew">先免費註冊工班</a></div>`;return}
   $("#app").innerHTML=`<p class="lede">上傳完工照片，業主點開你的工班就看得到。點照片可以放大。</p>
-  <div class="works" id="myWorks">${c.works.map((w,i)=>`<div class="work">${w[2]?`<button type="button" class="ph pimg" aria-label="放大 ${esc(w[0])} 照片"><img src="${w[2]}" alt="${esc(w[0])}"></button>`:`<label class="ph addph" style="background:${PH[i%PH.length]}"><input type="file" accept="image/*" data-addpic="${i}" aria-label="幫 ${esc(w[0])} 加照片">＋照片</label>`}<div class="cap">${esc(w[0])}<span>${esc(w[1])} 完工</span><button type="button" class="wdel" data-wdel="${i}">刪除</button></div></div>`).join("")}</div>
+  <div class="works" id="myWorks">${c.works.map((w,i)=>`<div class="work">${w[2]?`<button type="button" class="ph pimg" aria-label="放大 ${esc(w[0])} 照片"><img src="${esc(w[2])}" alt="${esc(w[0])}"></button>`:`<label class="ph addph" style="background:${PH[i%PH.length]}"><input type="file" accept="image/*" data-addpic="${i}" aria-label="幫 ${esc(w[0])} 加照片">＋照片</label>`}<div class="cap">${esc(w[0])}<span>${esc(w[1])} 完工</span><button type="button" class="wdel" data-wdel="${i}">刪除</button></div></div>`).join("")}</div>
   ${c.works.length?"":`<p class="note">還沒有施工實績，從下方新增第一件。</p>`}
   <form class="panel" id="wf" style="margin-top:14px" novalidate>
     <h2 style="margin:0;font-size:16px">新增一件實績</h2>
     <div class="wrow"><label class="wpic"><input type="file" id="nwp" accept="image/*" aria-label="實績照片"><span id="nwpv">＋照片</span></label>
-      <div class="wfields"><input id="nw" placeholder="案名，例如：大安區浴室翻新"><input id="nwy" placeholder="完工年份，例如：2026" inputmode="numeric"></div></div>
+      <div class="wfields"><input id="nw" maxlength="80" placeholder="案名，例如：大安區浴室翻新"><input id="nwy" maxlength="20" placeholder="完工年份，例如：2026" inputmode="numeric"></div></div>
     <p class="note" id="wErr" style="color:var(--warn);margin:0" hidden></p>
     <button class="btn" type="submit">新增實績</button>
-  </form>
-  <p class="note">原型階段照片存在這支手機，大約可放 20～30 張；正式版會存到雲端，不限張數。</p>`;
+  </form>`;
   let pic="";
-  $("#nwp").onchange=e=>imgToData(e.target.files[0],720,d=>{pic=d;$("#nwpv").innerHTML=`<img src="${d}" alt="照片預覽">`});
+  $("#nwp").onchange=e=>imgToData(e.target.files[0],1280,d=>{pic=d;$("#nwpv").innerHTML=`<img src="${d}" alt="照片預覽">`});
   $("#wf").onsubmit=e=>{e.preventDefault();const n=$("#nw").value.trim(),y=$("#nwy").value.trim()||"—";
     if(!n&&!pic){$("#wErr").hidden=false;$("#wErr").textContent="請填寫案名或選一張照片";return}
-    c.works.unshift([n||"施工實績",y,pic]);save();toast("已新增施工實績");viewMeWorks()};
-  document.querySelectorAll("[data-addpic]").forEach(inp=>inp.onchange=e=>imgToData(e.target.files[0],720,d=>{c.works[+inp.dataset.addpic][2]=d;save();toast("已加入照片");viewMeWorks()}));
-  document.querySelectorAll("[data-wdel]").forEach(b=>b.onclick=()=>armDelete(b,()=>{c.works.splice(+b.dataset.wdel,1);save();toast("已刪除");viewMeWorks()}));
+    busy($("#wf button[type=submit]"),async()=>{const photo_url=await up(pic);await API.insert("works",{crew_id:c.id,title:n||"施工實績",year:y,photo_url});await refresh();toast("已新增施工實績");viewMeWorks()})};
+  document.querySelectorAll("[data-addpic]").forEach(inp=>inp.onchange=e=>imgToData(e.target.files[0],1280,d=>busy(null,async()=>{const url=await up(d);await API.update("works",c.works[+inp.dataset.addpic][3],{photo_url:url});await refresh();toast("已加入照片");viewMeWorks()})));
+  document.querySelectorAll("[data-wdel]").forEach(b=>b.onclick=()=>armDelete(b,()=>busy(b,async()=>{await API.remove("works",c.works[+b.dataset.wdel][3]);await refresh();toast("已刪除");viewMeWorks()})));
 }
 function viewMePrivacy(){
   bar("隱私設定","me");const p=state.priv;
   $("#app").innerHTML=`<div class="menu" style="margin-top:0">
-    <label class="switch"><span>讓進階會員直接看到我的電話<br><span class="note">關閉後，業主需透過平台傳訊</span></span><input type="checkbox" id="p1"${p.showPhone?" checked":""}></label>
-    <label class="switch"><span>瀏覽工班時不留下紀錄<br><span class="note">對方的「誰看過我」不會出現你</span></span><input type="checkbox" id="p2"${p.hideViews?" checked":""}></label>
-    <label class="switch"><span>有符合訂閱條件時推播通知</span><input type="checkbox" id="p3"${p.pushNew?" checked":""}></label></div>`;
-  [["p1","showPhone"],["p2","hideViews"],["p3","pushNew"]].forEach(([id,k])=>$("#"+id).onchange=e=>{state.priv[k]=e.target.checked;save();toast("已更新設定")});
+    <label class="switch"><span>瀏覽工班時不留下紀錄<br><span class="note">對方的「誰看過我」不會出現你</span></span><input type="checkbox" id="p2"${p.hideViews?" checked":""}></label></div>
+    <p class="note">你的工班電話與 LINE 只有登入的會員看得到。若要刪除帳號與所有資料，${support()}。</p>`;
+  $("#p2").onchange=e=>{state.priv.hideViews=e.target.checked;save();toast("已更新設定")};
 }
 function viewMeHelp(){
   bar("帳號與協助","me");
   $("#app").innerHTML=`<div class="panel"><h2>常見問題</h2>
-  <div><b>工班註冊要錢嗎？</b><p class="note" style="margin:2px 0 0">不用。免費註冊就能被業主搜尋到，進階會員才有置頂與完整通知。</p></div>
-  <div><b>怎麼取消訂閱？</b><p class="note" style="margin:2px 0 0">正式版可在「會員方案」隨時取消，當期結束後停止扣款。</p></div>
-  <div><b>平台會抽成嗎？</b><p class="note" style="margin:2px 0 0">不抽成，業主與工班直接聯繫、直接報價。</p></div></div>`;
+  <div><b>使用要錢嗎？</b><p class="note" style="margin:2px 0 0">目前全部免費：工班註冊、業主找工班、發布需求、查看聯絡方式都不用錢。</p></div>
+  <div><b>平台會抽成嗎？</b><p class="note" style="margin:2px 0 0">不抽成，業主與工班直接聯繫、直接報價。</p></div>
+  <div><b>「認證工班」是什麼？</b><p class="note" style="margin:2px 0 0">平台核對過工班身分與資料後給的標章。想申請認證，${support()}。</p></div>
+  <div><b>忘記密碼怎麼辦？</b><p class="note" style="margin:2px 0 0">${support()}，核對身分後會幫你重設。</p></div>
+  <div><b>可以改手機號碼嗎？</b><p class="note" style="margin:2px 0 0">登入帳號的手機號碼不能自行修改，${support()}。</p></div></div>
+  <p style="margin-top:14px"><a href="#terms">服務條款與隱私權政策 ›</a></p>`;
+}
+function viewTerms(){
+  bar("服務條款與隱私權政策",state.user&&!pending()?"me-help":"");
+  if(!state.user||pending())$("#barL").innerHTML=`<a class="back" href="#" onclick="history.back();return false">‹ 返回</a>`;
+  $("#app").innerHTML=`<div class="panel terms">
+  <h2>服務條款</h2>
+  <p>1998 工班媒合平台（以下稱本平台）提供業主、工班與營造／統包公司刊登與搜尋資訊的服務。本平台不參與報價、簽約、施工與付款，雙方應自行確認對方身分、證照、報價與合約內容，並自行承擔交易風險。</p>
+  <p>會員應提供真實資料，不得冒用他人身分、刊登不實或違法內容、騷擾其他會員或將其他會員的聯絡資料用於與工程無關的用途。違反者本平台得停用其帳號或刪除內容。</p>
+  <p>評價應以實際合作經驗為準。本平台得移除不實、惡意或與工程無關的評價。工班帳號經停用後，原有評價仍會保留。</p>
+  <p>本平台目前免費提供服務，日後若推出付費方案，將事先公告收費內容，不會自動向現有會員收費。</p>
+  <h2>隱私權政策</h2>
+  <p><b>我們蒐集的資料：</b>手機號碼、密碼（加密保存）、稱呼或公司名稱、LINE ID、統一編號、所在縣市、大頭貼、公司 LOGO、施工實績照片、評價內容，以及你在平台上的瀏覽與聯絡紀錄。</p>
+  <p><b>使用目的：</b>提供工班搜尋與媒合、讓會員彼此聯絡、顯示「誰看過我／誰聯絡我」、處理客服與違規事件。</p>
+  <p><b>誰看得到：</b>工班的名稱、電話、LINE、施工區域與照片，以及工程需求的內容與聯絡電話，會顯示給已登入的會員。你的登入手機只有你和平台管理員看得到。</p>
+  <p><b>保存與刪除：</b>資料保存在雲端資料庫（Supabase，日本東京機房）。你可以隨時要求查詢、更正或刪除你的資料，${support()}。依據個人資料保護法，你也可以要求停止蒐集、處理或利用。</p>
+  <p class="note">最後更新：2026 年 11 月 28 日</p></div>`;
 }
 
-/* ===== 工班檔案（註冊） ===== */
-function picks(name,arr,sel=[]){return `<div class="picks">${arr.map(x=>`<label><input type="checkbox" name="${name}" value="${x}"${sel.includes(x)?" checked":""}>${x}</label>`).join("")}</div>`}
+/* ===== 工班檔案（註冊／修改） ===== */
 const allTrades=()=>[...new Set([...TRADES,...state.customTrades,...allCrews().flatMap(c=>c.trades),...allJobs().flatMap(j=>j.trades)])];
 const msel=(n,options,ph,custom)=>`<div class="msel" data-ms="${n}"${custom?' data-custom="1"':""}><div class="tags"></div>
   <div class="combo"><input class="cq" type="search" autocomplete="off" enterkeyhint="done" placeholder="🔍 輸入關鍵字搜尋${ph.replace("選擇","")}" aria-label="${ph}"><div class="opts" role="listbox" hidden></div></div></div>`;
-function bindMsel(root){root.querySelectorAll(".msel").forEach(box=>{const n=box.dataset.ms,custom=!!box.dataset.custom,tags=box.querySelector(".tags"),q=box.querySelector(".cq"),panel=box.querySelector(".opts");const vals=[];
+function bindMsel(root,init={}){root.querySelectorAll(".msel").forEach(box=>{const n=box.dataset.ms,custom=!!box.dataset.custom,tags=box.querySelector(".tags"),q=box.querySelector(".cq"),panel=box.querySelector(".opts");const vals=[...(init[box.dataset.ms]||[])];
   const pool=()=>n==="city"?CITIES:allTrades();
   const draw=()=>{tags.innerHTML=vals.map((v,i)=>`<span class="tag">${esc(v)}<button type="button" data-rm="${i}" aria-label="移除 ${esc(v)}">✕</button><input type="hidden" name="${n}" value="${esc(v)}"></span>`).join("")||'<span class="note">尚未選擇</span>';
     tags.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{vals.splice(+b.dataset.rm,1);draw();if(!panel.hidden)list()})};
@@ -844,7 +874,7 @@ function bindMsel(root){root.querySelectorAll(".msel").forEach(box=>{const n=box
     panel.innerHTML=items.length?items.map((it,i)=>`<div class="opt${it.isNew?" new":""}" role="option" data-i="${i}">${it.label}</div>`).join(""):`<div class="opt none">找不到「${esc(k)}」</div>`;
     panel.hidden=false;
     panel.querySelectorAll("[data-i]").forEach(o=>{o.addEventListener("mousedown",e=>e.preventDefault());o.addEventListener("click",e=>{e.preventDefault();pick(items[+o.dataset.i])})})};
-  const pick=it=>{if(!it)return;if(it.isNew&&!pool().includes(it.v)){state.customTrades.push(it.v);save();toast("已新增「"+it.v+"」，其他人也能選了")}
+  const pick=it=>{if(!it)return;if(it.isNew&&!pool().includes(it.v)){state.customTrades.push(it.v);save();toast("已新增「"+it.v+"」，儲存後其他人也能選")}
     if(!vals.includes(it.v))vals.push(it.v);q.value="";draw();panel.hidden=true};
   q.addEventListener("focus",list);q.addEventListener("click",()=>{if(panel.hidden)list()});q.addEventListener("input",list);
   q.addEventListener("blur",()=>setTimeout(()=>{if(document.activeElement!==q)panel.hidden=true},250));
@@ -852,81 +882,86 @@ function bindMsel(root){root.querySelectorAll(".msel").forEach(box=>{const n=box
   q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(q.value.trim())pick(items[0])}else if(e.key==="Escape"){panel.hidden=true;q.blur()}});
   draw()})}
 const checked=(root,n)=>[...root.querySelectorAll(`input[name="${n}"]:checked, input[type="hidden"][name="${n}"]`)].map(i=>i.value);
+
 function viewRegister(onboard){
-  bar("我的工班檔案","me");const u=state.user;
+  bar("我的工班檔案","me");const u=state.user,ed=onboard?null:myCrews()[0];
+  const K=ed?ed.kind:"個人師傅";
   $("#app").innerHTML=`${onboard?`<div class="auth-brand" style="margin-top:4px"><div class="auth-logo"><span class="one">1</span>998</div></div><div class="steps" style="margin-bottom:12px"><span class="on">1 帳號</span><span class="on">2 選擇身分</span><span class="on">3 工班資料</span></div>`:""}
-  ${!onboard&&state.myCrews.length?`<div class="list" style="margin-bottom:14px">${state.myCrews.map(card).join("")}</div><h2 style="margin-bottom:8px">再新增一個工班</h2>`:`<p class="lede">登記施工區域與專業項目，業主搜尋時就會看到你，也能接收附近的工程需求。</p>`}
+  ${ed?`<div class="list" style="margin-bottom:14px">${card(ed)}</div><h2 style="margin-bottom:8px">修改工班資料</h2>`:`<p class="lede">登記施工區域與專業項目，業主搜尋時就會看到你，也能接收附近的工程需求。</p>`}
   <form class="panel" id="regForm" novalidate>
     <div class="f">註冊身分
       <div class="kinds" role="radiogroup" aria-label="註冊身分">
-        <label><input type="radio" name="kind" value="個人師傅" checked>個人師傅<small>沒有公司也可以</small></label>
-        <label><input type="radio" name="kind" value="工班團隊">工班團隊<small>有固定班底</small></label>
-        <label><input type="radio" name="kind" value="公司行號">公司行號<small>有登記、可開發票</small></label>
+        ${[["個人師傅","沒有公司也可以"],["工班團隊","有固定班底"],["公司行號","有登記、可開發票"]].map(([v,s])=>`<label><input type="radio" name="kind" value="${v}"${v===K?" checked":""}>${v}<small>${s}</small></label>`).join("")}
       </div></div>
     <div class="uploads">
-      <label class="up"><input type="file" id="rPhoto" accept="image/*" aria-label="上傳大頭貼"><span class="pv round" id="pvPhoto">${u&&u.photo?`<img src="${u.photo}" alt="">`:"👷"}</span><b>大頭貼</b>負責人照片，業主更安心</label>
-      <label class="up" id="logoTile"><input type="file" id="rLogo" accept="image/*" aria-label="上傳公司 LOGO"><span class="pv sq" id="pvLogo">LOGO</span><b>LOGO（選填）</b>顯示在公司卡片上</label>
+      <label class="up"><input type="file" id="rPhoto" accept="image/*" aria-label="上傳大頭貼"><span class="pv round" id="pvPhoto">${(ed&&ed.photo)||u.photo?`<img src="${esc((ed&&ed.photo)||u.photo)}" alt="">`:"👷"}</span><b>大頭貼</b>負責人照片，業主更安心</label>
+      <label class="up" id="logoTile"><input type="file" id="rLogo" accept="image/*" aria-label="上傳公司 LOGO"><span class="pv sq" id="pvLogo">${ed&&ed.logo?`<img src="${esc(ed.logo)}" alt="">`:"LOGO"}</span><b>LOGO（選填）</b>顯示在公司卡片上</label>
     </div>
     <div class="two">
-      <label class="f"><span id="nameLbl">師傅稱呼 / 接案名稱</span><input id="rName" placeholder="例如：阿明師傅、阿明泥作"></label>
-      <label class="f" id="taxRow" hidden>統一編號（必填）<input id="rTax" inputmode="numeric" maxlength="8" placeholder="8 位數字" data-digits></label>
-      <label class="f">負責人<input id="rBoss" placeholder="陳先生" value="${u?esc(u.name):""}"></label>
-      <label class="f">手機<input id="rPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" data-digits value="${u?esc(u.phone):""}"></label>
-      <label class="f">LINE ID（必填）<input id="rLine" placeholder="例如：ade_mason" autocapitalize="off" autocorrect="off"></label>
-      <label class="f">從業年資（年）<input id="rYears" type="number" min="0" value="5"></label>
+      <label class="f"><span id="nameLbl">師傅稱呼 / 接案名稱</span><input id="rName" maxlength="60" value="${ed?esc(ed.name):""}"></label>
+      <label class="f" id="taxRow" hidden>統一編號（必填）<input id="rTax" inputmode="numeric" maxlength="8" placeholder="8 位數字" data-digits value="${ed?esc(ed.tax):""}"></label>
+      <label class="f">負責人<input id="rBoss" maxlength="30" placeholder="陳先生" value="${esc(ed?ed.boss:u.name)}"></label>
+      <label class="f">手機<input id="rPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" data-digits value="${esc(ed?ed.phone:u.phone)}"></label>
+      <label class="f">LINE ID（必填）<input id="rLine" maxlength="60" placeholder="例如：ade_mason" autocapitalize="off" autocorrect="off" value="${ed?esc(ed.line):""}"></label>
+      <label class="f">從業年資（年）<input id="rYears" type="number" min="0" max="80" value="${ed?ed.years:5}"></label>
     </div>
     <div class="f">專業項目（可選多個，找不到可直接新增）${msel("trade",allTrades(),"選擇專業項目",true)}</div>
-    <label class="f">擅長工程（選填，用頓號分隔）<input id="rSkills" placeholder="例如：浴室翻新、外牆防水、老屋翻修"></label>
+    <label class="f">擅長工程（選填，用頓號分隔）<input id="rSkills" placeholder="例如：浴室翻新、外牆防水、老屋翻修" value="${ed?esc(ed.skills.join("、")):""}"></label>
     <div class="f">施工區域（可選多個縣市）${msel("city",CITIES,"選擇縣市",false)}</div>
-    <fieldset><legend>施工實績（選填，可放照片，之後可在「關於我」繼續新增）</legend>
-      <div style="display:grid;gap:10px">${[1,2,3].map(i=>`<div class="wrow"><label class="wpic"><input type="file" id="wp${i}" accept="image/*" aria-label="第 ${i} 件實績照片"><span id="wpv${i}">＋照片</span></label><div class="wfields"><input id="w${i}" placeholder="案名，例如：大安區浴室翻新"><input id="wy${i}" placeholder="完工年份，例如：2026" inputmode="numeric"></div></div>`).join("")}</div></fieldset>
-    <label class="f">接案狀態<select id="rAvail"><option>可接案</option><option>兩週後可排</option><option>本月已滿</option></select></label>
-    <label class="f">工班介紹<textarea id="rIntro" placeholder="擅長的工程、證照、可配合條件（夜間施工、提供發票等）"></textarea></label>
+    ${ed?"":`<fieldset><legend>施工實績（選填，可放照片，之後可在「關於我」繼續新增）</legend>
+      <div style="display:grid;gap:10px">${[1,2,3].map(i=>`<div class="wrow"><label class="wpic"><input type="file" id="wp${i}" accept="image/*" aria-label="第 ${i} 件實績照片"><span id="wpv${i}">＋照片</span></label><div class="wfields"><input id="w${i}" maxlength="80" placeholder="案名，例如：大安區浴室翻新"><input id="wy${i}" maxlength="20" placeholder="完工年份，例如：2026" inputmode="numeric"></div></div>`).join("")}</div></fieldset>`}
+    <label class="f">接案狀態<select id="rAvail">${["可接案","兩週後可排","本月已滿"].map(x=>`<option${ed&&ed.avail===x?" selected":""}>${x}</option>`).join("")}</select></label>
+    <label class="f">工班介紹<textarea id="rIntro" maxlength="1000" placeholder="擅長的工程、證照、可配合條件（夜間施工、提供發票等）">${ed?esc(ed.intro):""}</textarea></label>
     <p class="note" id="rErr" style="color:var(--warn)" hidden></p>
-    <button class="btn" type="submit">${onboard?"完成註冊，開始使用":"免費註冊工班"}</button>${onboard?`<div class="auth-foot"><a href="#" id="backRole">‹ 重選身分</a></div>`:""}
-    <p class="note" style="margin:0">原型階段資料只存在這支手機或這台電腦的瀏覽器裡。</p>
+    <button class="btn" type="submit">${onboard?"完成註冊，開始使用":ed?"儲存修改":"免費註冊工班"}</button>${onboard?`<div class="auth-foot"><a href="#" id="backRole">‹ 重選身分</a></div>`:""}
   </form>`;
   bindCards();
-  const fm=$("#regForm");bindMsel(fm);
+  const fm=$("#regForm");bindMsel(fm,ed?{trade:ed.trades,city:ed.cities}:{});
   const KIND={"個人師傅":["師傅稱呼 / 接案名稱","例如：阿明師傅、阿明泥作"],"工班團隊":["工班名稱","例如：阿明泥作工班"],"公司行號":["公司名稱","例如：築本營造有限公司"]};
   const setKind=()=>{const k=fm.querySelector('input[name="kind"]:checked').value;$("#nameLbl").textContent=KIND[k][0];$("#rName").placeholder=KIND[k][1];$("#taxRow").hidden=k!=="公司行號"};
-  fm.querySelectorAll('input[name="kind"]').forEach(i=>i.onchange=setKind);
-  $("#backRole")&&($("#backRole").onclick=ev=>{ev.preventDefault();state.user.pending="role";save();viewPickRole()});
-  let photo=u&&u.photo||"",logo="";const wpics={};
-  [1,2,3].forEach(i=>$("#wp"+i).onchange=e=>imgToData(e.target.files[0],720,d=>{wpics[i]=d;$("#wpv"+i).innerHTML=`<img src="${d}" alt="實績照片預覽">`}));
+  fm.querySelectorAll('input[name="kind"]').forEach(i=>i.onchange=setKind);setKind();
+  $("#backRole")&&($("#backRole").onclick=ev=>{ev.preventDefault();busy(null,async()=>{await API.saveProfile(uid(),{role:null});state.user.role="";viewPickRole()})});
+  let photo=(ed&&ed.photo)||u.photo||"",logo=(ed&&ed.logo)||"";const wpics={};
+  if(!ed)[1,2,3].forEach(i=>$("#wp"+i).onchange=e=>imgToData(e.target.files[0],1280,d=>{wpics[i]=d;$("#wpv"+i).innerHTML=`<img src="${d}" alt="實績照片預覽">`}));
   $("#rPhoto").onchange=e=>imgToData(e.target.files[0],320,d=>{photo=d;$("#pvPhoto").innerHTML=`<img src="${d}" alt="大頭貼預覽">`});
   $("#rLogo").onchange=e=>imgToData(e.target.files[0],400,d=>{logo=d;$("#pvLogo").innerHTML=`<img src="${d}" alt="LOGO 預覽">`});
   fm.addEventListener("submit",e=>{
-    e.preventDefault();
-    const cities=checked(fm,"city"),dists={};
-    const works=[1,2,3].map(i=>[$("#w"+i).value.trim()||(wpics[i]?"施工實績":""),$("#wy"+i).value.trim()||"—",wpics[i]||""]).filter(w=>w[0]);
+    e.preventDefault();const E=m=>{$("#rErr").hidden=false;$("#rErr").textContent=m;$("#rErr").scrollIntoView({block:"center"})};
     const kind=fm.querySelector('input[name="kind"]:checked').value,tax=$("#rTax").value.trim();
-    if(kind==="公司行號"&&!/^\d{8}$/.test(tax)){$("#rErr").hidden=false;$("#rErr").textContent=tax?"統一編號應為 8 位數字":"公司行號請填寫統一編號";return}
-    const c={id:"m"+Date.now(),kind,tax:kind==="公司行號"?tax:"",name:$("#rName").value.trim(),boss:$("#rBoss").value.trim(),phone:$("#rPhone").value.trim(),line:$("#rLine").value.trim(),
-      years:+$("#rYears").value||0,trades:checked(fm,"trade"),cities,dists,skills:$("#rSkills").value.split(/[、,，\s]+/).filter(Boolean),avail:$("#rAvail").value,
-      intro:$("#rIntro").value.trim()||"（尚未填寫介紹）",photo,logo,works,reviews:[],verified:seeJobContact(),top:seeJobContact()};
-    const miss=[!c.name&&"名稱",!c.boss&&"負責人",!/^09\d{8}$/.test(c.phone)&&"10 位數手機號碼",!c.line&&"LINE ID",!c.trades.length&&"至少一個專業項目",!c.cities.length&&"至少一個施工縣市"].filter(Boolean);
-    if(miss.length){$("#rErr").hidden=false;$("#rErr").textContent="請填寫："+miss.join("、");return}
-    const dup=findDuplicate(c);
-    if(dup){$("#rErr").hidden=false;$("#rErr").textContent=dup;$("#rErr").scrollIntoView({block:"center"});return}
-    state.myCrews.unshift(c);
-    if(!state.user)state.user={role:"crew",name:c.boss,phone:c.phone};
-    if(state.user.pending){state.user.name=c.boss;delete state.user.pending}
-    if(photo&&!state.user.photo)state.user.photo=photo;
-    toast("註冊完成，已出現在搜尋結果");
-    state.f={...state.f,city:c.cities[0],dist:"",trade:c.trades[0],kw:"",verified:false}; save(); goTo("search");
+    if(kind==="公司行號"&&!/^\d{8}$/.test(tax))return E(tax?"統一編號應為 8 位數字":"公司行號請填寫統一編號");
+    const row={kind,tax:kind==="公司行號"?tax:"",name:$("#rName").value.trim(),boss:$("#rBoss").value.trim(),phone:$("#rPhone").value.trim(),line:$("#rLine").value.trim(),
+      years:Math.max(0,Math.min(80,+$("#rYears").value||0)),trades:checked(fm,"trade"),cities:checked(fm,"city"),skills:$("#rSkills").value.split(/[、,，\s]+/).filter(Boolean).slice(0,20),avail:$("#rAvail").value,
+      intro:$("#rIntro").value.trim()};
+    const miss=[!row.name&&"名稱",!row.boss&&"負責人",!/^09\d{8}$/.test(row.phone)&&"10 位數手機號碼",!row.line&&"LINE ID",!row.trades.length&&"至少一個專業項目",!row.cities.length&&"至少一個施工縣市"].filter(Boolean);
+    if(miss.length)return E("請填寫："+miss.join("、"));
+    busy(fm.querySelector("button[type=submit]"),async()=>{
+      try{
+        row.photo_url=await up(photo);row.logo_url=await up(logo);
+        if(ed){await API.update("crews",ed.id,row)}
+        else{
+          const id=newId();await API.insert("crews",{id,...row});
+          for(const i of [1,2,3]){const t=$("#w"+i).value.trim(),pic=wpics[i];if(!t&&!pic)continue;
+            await API.insert("works",{crew_id:id,title:t||"施工實績",year:$("#wy"+i).value.trim()||"—",photo_url:await up(pic)})}
+        }
+        if(onboard){const patch={name:row.boss,contact:row.boss,line:row.line,city:row.cities[0],photo_url:row.photo_url||u.photo||"",onboarded:true};await API.saveProfile(uid(),patch);Object.assign(state.user,{name:patch.name,photo:patch.photo_url,onboarded:true,city:patch.city})}
+        await refresh();
+      }catch(err){E(ERR(err));return}
+      toast(ed?"已儲存修改":"註冊完成，已出現在搜尋結果");
+      if(!ed){state.f={...CREW_F0,city:row.cities[0]};save()}
+      goTo(ed?"me":"search");
+    });
   });
 }
 
 /* ===== 找工作 ===== */
-function jobCard(j){const mine=j.id.startsWith("m"),show=seeJobContact()||mine;return `<div class="job">
-    <div class="badges"><span class="badge">${esc(j.city)}${esc(j.dist||"")}</span><span class="badge">開工：${esc(j.start)}</span>${mine?'<span class="badge mine">我發布的</span>':'<span class="badge">範例</span>'}</div>
+function jobCard(j){const mine=isMine(j);return `<div class="job">
+    <div class="badges"><span class="badge">${esc(j.city)}${esc(j.dist||"")}</span><span class="badge">開工：${esc(j.start)}</span>${mine?'<span class="badge mine">我發布的</span>':""}<span class="badge">${esc(ago(j.created_at))}</span></div>
     <div class="job-head"><h3>${esc(j.title)}</h3><button type="button" class="follow${state.jfavs.includes(j.id)?" on":""}" data-follow="job:${j.id}" aria-pressed="${state.jfavs.includes(j.id)}">${state.jfavs.includes(j.id)?"♥ 已關注":"♡ 關注"}</button></div>
     <div class="chips">${j.trades.map(t=>`<span class="chip trade">${esc(t)}</span>`).join("")}</div>
-    <p class="sub" style="margin:0">${esc(j.desc)}</p>
+    <p class="sub" style="margin:0;white-space:pre-line">${esc(j.desc)}</p>
     <div class="budget">預算 ${esc(j.budget)}</div>
-    <div class="contact"><div class="row"><span>${esc(j.owner)}</span><span class="${show?"":"locked"}">${show?esc(j.phone):"09xx-xxx-xxx"}</span></div></div>
-    ${show?"":`<a class="note" href="#plans">升級「工班進階」或「企業雙向」會員即可查看業主聯絡方式</a>`}
+    <div class="contact"><div class="row"><span>${esc(j.owner)}</span><span>${esc(j.phone)}</span></div></div>
+    ${mine?"":`<a class="btn sm" href="${telHref(j.phone)}" data-contact="job:${j.id}" style="justify-self:start">撥打電話</a>`}
     ${isAdmin()||mine?`<button class="btn sm ghost" data-deljob="${j.id}" style="justify-self:start">刪除這筆需求</button>`:""}
   </div>`}
 function viewJobs(){
@@ -941,63 +976,49 @@ function viewJobs(){
   bindFbar();
   $("#newJob").onclick=()=>{
     $("#jobForm").innerHTML=`<form class="panel" id="jf" style="margin-bottom:12px" novalidate>
-      <label class="f">需求標題<input id="jTitle" placeholder="例如：老公寓廚房翻新"></label>
-      <div class="two"><label class="f">縣市<select id="jCity">${opts(CITIES,"","請選擇")}</select></label>
-      <label class="f">行政區<select id="jDist" disabled><option value="">先選縣市</option></select></label>
-      <label class="f">預計開工<input id="jStart" placeholder="例如：2027 年 2 月"></label>
-      <label class="f">預算<input id="jBudget" placeholder="例如：NT$ 20 萬內"></label></div>
-      <label class="f">聯絡電話<input id="jPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" data-digits value="${state.user?esc(state.user.phone):""}"></label>
+      <label class="f">需求標題<input id="jTitle" maxlength="80" placeholder="例如：老公寓廚房翻新"></label>
+      <div class="two"><label class="f">縣市<select id="jCity">${opts(CITIES,state.user.city||"","請選擇")}</select></label>
+      <label class="f">行政區<select id="jDist"${state.user.city?"":" disabled"}>${state.user.city?opts(districtsOf(state.user.city),"","請選擇"):`<option value="">先選縣市</option>`}</select></label>
+      <label class="f">預計開工<input id="jStart" maxlength="40" placeholder="例如：2027 年 2 月"></label>
+      <label class="f">預算<input id="jBudget" maxlength="40" placeholder="例如：NT$ 20 萬內"></label></div>
+      <label class="f">聯絡電話<input id="jPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" data-digits value="${esc(state.user.phone)}"></label>
       <div class="f">需要的專業項目（可選多個）${msel("jt",allTrades(),"選擇專業項目",true)}</div>
-      <label class="f">說明<textarea id="jDesc" placeholder="坪數、現況、特殊需求"></textarea></label>
+      <label class="f">說明<textarea id="jDesc" maxlength="1000" placeholder="坪數、現況、特殊需求"></textarea></label>
       <p class="note" id="jErr" style="color:var(--warn)" hidden></p>
       <button class="btn" type="submit">發布</button></form>`;
     bindMsel($("#jf"));
     $("#jCity").onchange=()=>{const c=$("#jCity").value;$("#jDist").disabled=!c;$("#jDist").innerHTML=opts(districtsOf(c),"",c?"請選擇":"先選縣市")};
     $("#jf").addEventListener("submit",e=>{e.preventDefault();
-      const j={id:"m"+Date.now(),title:$("#jTitle").value.trim(),city:$("#jCity").value,dist:$("#jDist").value,start:$("#jStart").value.trim()||"可討論",budget:$("#jBudget").value.trim()||"依報價",phone:$("#jPhone").value.trim(),owner:state.user?state.user.name:"我",trades:checked(e.target,"jt"),desc:$("#jDesc").value.trim()};
+      const j={id:newId(),title:$("#jTitle").value.trim(),city:$("#jCity").value,dist:$("#jDist").value,start_text:$("#jStart").value.trim()||"可討論",budget:$("#jBudget").value.trim()||"依報價",phone:$("#jPhone").value.trim(),owner_name:state.user.name||"會員",trades:checked(e.target,"jt"),descr:$("#jDesc").value.trim()};
       const miss=[!j.title&&"標題",!j.city&&"縣市",!j.trades.length&&"專業項目",!/^0\d{8,9}$/.test(j.phone)&&"聯絡電話（只填數字）"].filter(Boolean);
       if(miss.length){$("#jErr").hidden=false;$("#jErr").textContent="請填寫："+miss.join("、");return}
-      state.myJobs.unshift(j);save();toast("工程需求已發布");viewJobs();});
+      busy(e.target.querySelector("button[type=submit]"),async()=>{await API.insert("jobs",j);await refresh();toast("工程需求已發布");viewJobs()})});
   };
 }
 
-/* ===== 方案 ===== */
-function viewPlans(){
-  bar("會員方案","me");
-  $("#app").innerHTML=`
-  <p class="lede">免費基本會員就能使用；進階會員提供更多曝光、聯繫與接案功能。價格為暫定。</p>
-  <div class="plans">${PLANS.map(p=>`<div class="plan${p.id===state.plan?" cur":""}">
-    <div class="sub">${p.who}</div><h2>${p.name}</h2>
-    <div class="price">NT$ ${p.price}<small> ${p.unit}</small></div>
-    <ul>${p.perks.map(x=>`<li>${x}</li>`).join("")}</ul>
-    ${p.id===state.plan?'<button class="btn ghost full" disabled>目前方案</button>':`<button class="btn full" data-plan="${p.id}">${p.price?"模擬訂閱":"切回免費"}</button>`}
-  </div>`).join("")}</div>
-  <p class="note" style="margin-top:14px">原型中按下訂閱只會切換方案、不會收款。正式版將串接綠界 ECPay 或藍新金流的定期定額扣款，並開立電子發票。</p>`;
-  document.querySelectorAll("[data-plan]").forEach(b=>b.onclick=()=>{state.plan=b.dataset.plan;save();viewPlans();toast("已切換為「"+PLANS.find(p=>p.id===state.plan).name+"」")});
-}
-
+/* ===== 管理後台 ===== */
 function viewAdmin(){
   bar("管理後台","me");
-  if(!isAdmin()){$("#app").innerHTML=`<div class="gate"><div>需要管理員權限</div><div>請用管理員身分登入</div><a class="btn outline" href="#login">管理員登入</a></div>`;return}
+  if(!isAdmin()){$("#app").innerHTML=`<div class="gate"><div>需要管理員權限</div></div>`;return}
   const t=state.atab||"crews";
-  const rows={
-    crews:allCrews().map(c=>({id:c.id,kind:"crew",title:c.name,sub:`${kindOf(c)}・${c.cities.join("、")}・${c.trades.join("、")}`})),
-    jobs:allJobs().map(j=>({id:j.id,kind:"job",title:j.title,sub:`${j.city}${j.dist||""}・${j.owner}・${j.trades.join("、")}`})),
-    trades:state.customTrades.map(v=>({id:v,kind:"trade",title:v,sub:"使用者自訂的專業項目"}))}[t];
-  const nDel=state.deleted.length;
   $("#app").innerHTML=`
-  <div class="kpi"><div><b>${allCrews().length}</b><span>工班</span></div><div><b>${allJobs().length}</b><span>工程需求</span></div><div><b>${state.customTrades.length}</b><span>自訂項目</span></div></div>
-  <div class="seg" role="tablist">${[["crews","工班"],["jobs","工程需求"],["trades","自訂項目"]].map(([k,l])=>`<button role="tab" data-at="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
-  <label class="f" style="margin-bottom:10px">搜尋<input id="aQ" placeholder="輸入名稱或地區"></label>
-  <div class="nlist" id="aList">${rows.length?rows.map(r=>`<div class="subrow" data-q="${esc(r.title+r.sub)}"><div class="body"><b>${esc(r.title)}</b><div class="sub">${esc(r.sub)}</div></div>${r.kind!=="trade"?`<button class="btn sm ghost" data-view="${r.kind}:${esc(r.id)}">查看</button>`:""}<button class="btn sm ghost" data-adel="${r.kind}:${esc(r.id)}">刪除</button></div>`).join(""):`<div class="subrow"><span class="note">目前沒有資料。</span></div>`}</div>
-  ${nDel?`<button class="btn ghost full" id="restore" style="margin-top:12px">還原所有已刪除（停用）的資料（${nDel} 筆）</button>`:""}
-  <p class="note">原型的管理員只在這台裝置有效。正式版會由伺服器控管權限，並保留刪除紀錄。</p>`;
+  <div class="kpi"><div><b>${allCrews().length}</b><span>工班</span></div><div><b>${allJobs().length}</b><span>工程需求</span></div><div><b id="kMem">…</b><span>會員</span></div></div>
+  <div class="seg" role="tablist">${[["crews","工班"],["jobs","工程需求"],["members","會員"]].map(([k,l])=>`<button role="tab" data-at="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
+  <label class="f" style="margin-bottom:10px">搜尋<input id="aQ" placeholder="輸入名稱、電話或地區"></label>
+  <div class="nlist" id="aList"><div class="subrow"><span class="note">載入中…</span></div></div>
+  <p class="note">工班停用後不會出現在搜尋結果，評價會保留，手機／LINE／統編也不能再註冊新的工班。</p>`;
   document.querySelectorAll("[data-at]").forEach(b=>b.onclick=()=>{state.atab=b.dataset.at;viewAdmin()});
-  $("#aQ").oninput=e=>{const k=e.target.value.trim();document.querySelectorAll("#aList [data-q]").forEach(r=>r.hidden=k&&!r.dataset.q.includes(k))};
-  document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{const [k,id]=b.dataset.view.split(":");if(k==="crew")openCrew(id);else{state.jf={...state.jf,city:"",dist:"",trade:"",kw:allJobs().find(j=>j.id===id).title};store.set("jf",state.jf);location.hash="jobs"}});
-  document.querySelectorAll("[data-adel]").forEach(b=>b.onclick=()=>armDelete(b,()=>{const [k,id]=b.dataset.adel.split(":");
-    if(k==="trade"){state.customTrades=state.customTrades.filter(x=>x!==id);save()}else delItem(k,id);toast("已刪除");viewAdmin()}));
-  $("#restore")&&($("#restore").onclick=()=>{state.deleted=[];save();toast("已還原範例資料");viewAdmin()});
+  const draw=rows=>{$("#aList").innerHTML=rows.length?rows.join(""):`<div class="subrow"><span class="note">目前沒有資料。</span></div>`;
+    $("#aQ").oninput=e=>{const k=e.target.value.trim();document.querySelectorAll("#aList [data-q]").forEach(r=>r.hidden=k&&!r.dataset.q.includes(k))};
+    document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>openCrew(b.dataset.view));
+    document.querySelectorAll("[data-adj]").forEach(b=>b.onclick=()=>armDelete(b,()=>busy(b,async()=>{await API.remove("jobs",b.dataset.adj);await refresh();toast("已刪除");viewAdmin()})));
+    document.querySelectorAll("[data-pw]").forEach(b=>b.onclick=()=>{const row=b.closest(".subrow"),inp=row.querySelector("input");if(inp.hidden){inp.hidden=false;inp.focus();b.textContent="確認重設";return}
+      if(inp.value.length<6){toast("新密碼至少 6 碼");return}
+      busy(b,async()=>{await API.adminResetPw(b.dataset.pw,inp.value);toast("已重設密碼，請把新密碼告訴會員");inp.value="";inp.hidden=true})});};
+  API.adminProfiles().then(ps=>{$("#kMem")&&($("#kMem").textContent=ps.length);
+    if(t==="members")draw(ps.map(p=>`<div class="subrow" data-q="${esc(p.phone+p.name+p.city)}"><div class="body"><b>${esc(p.name||"（未填）")}</b><div class="sub">${esc(p.phone)}・${ROLE[p.role]||"未選身分"}${p.is_admin?"・管理員":""}・${fmtDate(p.created_at)} 加入</div></div><input type="password" placeholder="新密碼" hidden style="width:96px"><button class="btn sm ghost" data-pw="${esc(p.phone)}">重設密碼</button></div>`))}).catch(e=>toast(ERR(e)));
+  if(t==="crews")draw(DB.crews.map(c=>`<div class="subrow" data-q="${esc(c.name+c.phone+c.line+c.cities.join("")+c.trades.join(""))}"><div class="body"><b>${esc(c.name)}</b>${c.verified?' <span class="badge ok">認證</span>':""}${c.top?' <span class="badge top">置頂</span>':""}${c.deleted?' <span class="badge">已停用</span>':""}<div class="sub">${esc(kindOf(c))}・${esc(c.phone)}・${esc(c.cities.join("、"))}・${esc(c.trades.join("、"))}</div></div><button class="btn sm ghost" data-view="${c.id}">管理</button></div>`));
+  if(t==="jobs")draw(allJobs().map(j=>`<div class="subrow" data-q="${esc(j.title+j.city+j.owner+j.phone)}"><div class="body"><b>${esc(j.title)}</b><div class="sub">${esc(j.city+(j.dist||""))}・${esc(j.owner)}・${esc(j.phone)}</div></div><button class="btn sm ghost" data-adj="${j.id}">刪除</button></div>`));
 }
 function viewFollow(){
   bar("關注");const t=state.ftab||"crews";
@@ -1010,17 +1031,19 @@ function viewFollow(){
   document.querySelectorAll("[data-ft]").forEach(b=>b.onclick=()=>{state.ftab=b.dataset.ft;viewFollow()});
   bindCards();
 }
-const ROUTES={follow:viewFollow,admin:viewAdmin,search:viewSearch,jobs:viewJobs,notify:viewNotify,plans:viewPlans,me:viewMe,login:viewLogin,"me-crew":viewRegister,"me-contacts":viewMeContacts,"me-favs":viewMeFavs,"me-jobs":viewMeJobs,"me-works":viewMeWorks,"me-privacy":viewMePrivacy,"me-help":viewMeHelp};
-function route(){
+const ROUTES={follow:viewFollow,admin:viewAdmin,search:viewSearch,jobs:viewJobs,notify:viewNotify,me:viewMe,login:viewLogin,terms:viewTerms,"me-crew":viewRegister,"me-contacts":viewMeContacts,"me-favs":viewFollow,"me-jobs":viewMeJobs,"me-works":viewMeWorks,"me-privacy":viewMePrivacy,"me-help":viewMeHelp};
+function route(keepScroll){
+  if(!ready){$("#app").innerHTML=`<div class="auth"><div class="auth-brand"><div class="auth-logo"><span class="one">1</span>998</div><div class="auth-slogan">載入中…</div></div></div>`;document.body.classList.add("gated");return}
   const v=(location.hash||"#search").slice(1); let cur=ROUTES[v]?v:"search";
-  $("#overlay").innerHTML="";
-  const locked=!state.user||!!state.user.pending;document.body.classList.toggle("gated",locked);
-  if(locked){viewLogin();window.scrollTo(0,0);return}
+  if(keepScroll!==true)$("#overlay").innerHTML="";
+  const locked=!state.user||!!pending();document.body.classList.toggle("gated",locked);
+  if(locked){if(cur==="terms")viewTerms();else viewLogin();window.scrollTo(0,0);return}
   if(cur==="login")cur="search";
-  const tab=cur.startsWith("me")||cur==="login"||cur==="admin"||cur==="plans"?"me":cur;
+  const tab=cur.startsWith("me")||cur==="admin"||cur==="terms"?"me":cur;
+  const y=window.scrollY;
   ROUTES[cur](); renderTabs(tab);
   if(slideDir&&!matchMedia("(prefers-reduced-motion: reduce)").matches){const m=$("#app");m.animate([{transform:`translateX(${slideDir*40}px)`,opacity:.4},{transform:"none",opacity:1}],{duration:180,easing:"ease-out"})}slideDir=0;
-  window.scrollTo(0,0);
+  window.scrollTo(0,keepScroll===true?y:0);
 }
 ["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
@@ -1040,15 +1063,25 @@ document.addEventListener("touchend",e=>{if(!sw)return;const c=e.changedTouches[
 let slideDir=0;
 document.addEventListener("click",e=>{const z=e.target.closest&&e.target.closest(".pimg");if(!z)return;e.stopPropagation();const im=z.querySelector("img");
   const lb=document.createElement("div");lb.className="lightbox";lb.innerHTML=`<img src="${im.src}" alt="${esc(im.alt)}"><div class="lbcap">${esc(im.alt)}</div><button type="button" aria-label="關閉">✕</button>`;lb.onclick=()=>lb.remove();document.body.appendChild(lb)},true);
+
 document.addEventListener("click",e=>{const f=e.target.closest&&e.target.closest("[data-follow]");if(!f)return;e.stopPropagation();
   const [k,id]=f.dataset.follow.split(":");const on=toggleFollow(k,id);
-  if((location.hash||"").slice(1)==="follow"){route();return}
+  if((location.hash||"").slice(1)==="follow"){route(true);return}
   f.classList.toggle("on",on);f.setAttribute("aria-pressed",on);f.textContent=on?"♥ 已關注":"♡ 關注"});
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-deljob]");if(!b)return;const id=b.dataset.deljob;
-  armDelete(b,()=>{delItem("job",id);toast("已刪除工程需求");route()})});
-window.addEventListener("hashchange",route); route();
-</script>
+  armDelete(b,()=>busy(b,async()=>{await API.remove("jobs",id);await refresh();toast("已刪除工程需求");route(true)}))});
+// 回到 App 時，超過 1 分鐘就重新抓最新資料
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&state.user&&!pending()&&Date.now()-DB.loadedAt>60000)
+  refresh().then(()=>{if(!$("#overlay").innerHTML)rerender();renderTabs(((location.hash||"#search").slice(1).startsWith("me")?"me":(location.hash||"#search").slice(1)))}).catch(()=>{})});
+window.addEventListener("hashchange",()=>route());
+(async function boot(){
+  route();
+  if(!sb&&!window.__API_MOCK__){ready=true;document.body.classList.add("gated");$("#app").innerHTML=`<div class="auth"><div class="auth-brand"><div class="auth-logo"><span class="one">1</span>998</div></div><div class="panel"><b>尚未連接雲端資料庫</b><p class="note" style="margin:0">請在 config.js 填入 Supabase 的 Project URL 與 anon key。</p></div></div>`;return}
+  try{const s=await API.session();if(s)await afterLogin(s.user.id)}catch(e){console.error(e);state.user=null;toast(ERR(e))}
+  ready=true;route();
+})();
 
+</script>
 <script>
 if("serviceWorker" in navigator){
   let reloaded=false;

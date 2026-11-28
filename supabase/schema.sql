@@ -302,6 +302,24 @@ end $$;
 revoke all on function public.register_phone(text, text) from public;
 grant execute on function public.register_phone(text, text) to anon, authenticated;
 
+-- ========== 專業項目選單（管理員可新增、刪除；會員自訂的新項目也會加進來給大家選） ==========
+create table if not exists public.trade_options(
+  name text primary key check (length(trim(name)) between 1 and 20),
+  sort int not null default 100,
+  created_by uuid default auth.uid(),
+  created_at timestamptz not null default now()
+);
+insert into public.trade_options(name, sort)
+select x, i from unnest(array['泥作','水電','木作','油漆','磁磚','防水','鋼筋','模板','鐵工','拆除','輕隔間','系統櫃','冷氣空調','鋁門窗','土方','清潔']) with ordinality as t(x, i)
+on conflict (name) do nothing;
+alter table public.trade_options enable row level security;
+drop policy if exists "trades read" on public.trade_options;
+create policy "trades read" on public.trade_options for select to authenticated using (true);
+drop policy if exists "trades add" on public.trade_options;
+create policy "trades add" on public.trade_options for insert to authenticated with check (true);
+drop policy if exists "trades delete" on public.trade_options;
+create policy "trades delete" on public.trade_options for delete to authenticated using (public.is_admin());
+
 -- ========== 資料表權限 ==========
 -- 新版 Supabase 專案不會自動把資料表開放給 App，這裡明確授權（實際能看能改什麼仍由上面的 RLS 規則控管）
 grant usage on schema public to anon, authenticated;

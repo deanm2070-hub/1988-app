@@ -306,6 +306,7 @@ body::before{display:none!important}
 .terms h2{font-size:17px;margin:4px 0 0}.terms p{margin:0;line-height:1.7;font-size:14px}
 .btn[disabled]{opacity:.6;pointer-events:none}
 a.btn{text-decoration:none;text-align:center}
+.fidbtn{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;padding:14px}.fidbtn svg{width:24px;height:24px}
 </style>
 </head>
 <body>
@@ -356,7 +357,7 @@ const ICON={
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
 
-const APP_VERSION="1.0.1",APP_UPDATED="2026/11/28";
+const APP_VERSION="1.1.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const CFG=window.APP_CONFIG||{};
 
@@ -367,7 +368,7 @@ let state={user:null,favs:[],jfavs:[],subs:[],contacted:[],events:[],customTrade
   f:Object.assign({...CREW_F0},store.get("p_filters",{})),jf:Object.assign({...JOB_F0},store.get("p_jf",{})),
   priv:Object.assign({hideViews:false},store.get("p_priv",{})),seenAt:store.get("p_seen",""),ntab:"contact"};
 const save=()=>{store.set("p_filters",state.f);store.set("p_jf",state.jf);store.set("p_priv",state.priv);store.set("p_seen",state.seenAt)};
-const DB={crews:[],jobs:[],loadedAt:0};
+const DB={crews:[],jobs:[],trades:[],loadedAt:0};
 let ready=false;
 
 /* ===== 雲端（Supabase） ===== */
@@ -393,12 +394,15 @@ const API=window.__API_MOCK__||{
   async signOut(){await sb.auth.signOut()},
   async profile(id){return q(sb.from("profiles").select("*").eq("id",id).single())},
   async saveProfile(id,patch){await q(sb.from("profiles").update(patch).eq("id",id))},
-  async loadAll(){const [crews,works,jobs,reviews]=await Promise.all([
+  async loadAll(){const [crews,works,jobs,reviews,trades]=await Promise.all([
       q(sb.from("crews").select("*").order("created_at",{ascending:false}).limit(3000)),
       q(sb.from("works").select("*").order("created_at",{ascending:false}).limit(20000)),
       q(sb.from("jobs").select("*").order("created_at",{ascending:false}).limit(3000)),
-      q(sb.from("reviews").select("*").order("updated_at",{ascending:false}).limit(30000))]);
-    return {crews,works,jobs,reviews}},
+      q(sb.from("reviews").select("*").order("updated_at",{ascending:false}).limit(30000)),
+      q(sb.from("trade_options").select("name,sort").order("sort").order("created_at")).catch(()=>null)]);
+    return {crews,works,jobs,reviews,trades}},
+  async addTrades(names){if(names.length)await q(sb.from("trade_options").upsert(names.map(name=>({name})),{onConflict:"name",ignoreDuplicates:true}))},
+  async delTrade(name){await q(sb.from("trade_options").delete().eq("name",name))},
   async mine(){const [follows,filters,contacted,events]=await Promise.all([
       q(sb.from("follows").select("kind,target_id")),
       q(sb.from("saved_filters").select("*").order("created_at")),
@@ -426,6 +430,7 @@ function hydrate(d){
   d.reviews.forEach(r=>(R[r.crew_id]=R[r.crew_id]||[]).push([r.reviewer_name,r.stars,r.body,fmtDate(r.updated_at),r.user_id]));
   DB.crews=d.crews.map(c=>({id:c.id,owner_id:c.owner_id,kind:c.kind,name:c.name,tax:c.tax,boss:c.boss,phone:c.phone,line:c.line,years:c.years,trades:c.trades||[],cities:c.cities||[],dists:{},skills:c.skills||[],avail:c.avail,intro:c.intro,photo:c.photo_url,logo:c.logo_url,verified:!!c.verified,top:!!c.top,deleted:!!c.deleted_at,created_at:c.created_at,works:W[c.id]||[],reviews:R[c.id]||[]}));
   DB.jobs=d.jobs.map(j=>({id:j.id,owner_id:j.owner_id,title:j.title,city:j.city,dist:j.dist,start:j.start_text,budget:j.budget,phone:j.phone,owner:j.owner_name,trades:j.trades||[],desc:j.descr,created_at:j.created_at}));
+  DB.trades=d.trades&&d.trades.length?d.trades.map(x=>x.name):[...TRADES];
   DB.loadedAt=Date.now();
 }
 async function refresh(){
@@ -665,6 +670,44 @@ function addSub(s,btn){
     if((location.hash||"").slice(1)==="notify")viewNotify()});
 }
 
+/* ===== Face ID／指紋快速登入（WebAuthn，用手機內建的生物辨識確認是本人） =====
+   開啟後按「登出」只會鎖住 App、保留這台手機的登入狀態；下次用 Face ID 驗證通過就直接進去。 */
+const FID={
+  get(){return store.get("p_faceid",null)},
+  set(v){store.set("p_faceid",v)},
+  locked(){return !!store.get("p_locked",false)},
+  lock(v){store.set("p_locked",!!v)},
+  async supported(){try{return !!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){return false}},
+  label(){return /iPhone|iPad|Macintosh/.test(navigator.userAgent)?"Face ID":"指紋／臉部辨識"},
+  b64(buf){return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")},
+  unb64(s){s=s.replace(/-/g,"+").replace(/_/g,"/");return Uint8Array.from(atob(s+"===".slice((s.length+3)%4)),c=>c.charCodeAt(0))},
+  async enable(){const u=state.user;
+    const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:"1998 工班媒合"},
+      user:{id:new TextEncoder().encode(u.id),name:u.phone,displayName:u.name||u.phone},
+      pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"preferred"},timeout:60000}});
+    FID.set({cred:FID.b64(cred.rawId),uid:u.id,phone:u.phone,name:u.name});},
+  async verify(){const f=FID.get();
+    await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:"public-key",id:FID.unb64(f.cred)}],userVerification:"required",timeout:60000}});}
+};
+const maskPhone=p=>String(p||"").replace(/^(\d{4})\d{3}(\d{3})$/,"$1***$2");
+async function faceLogin(btn){const f=FID.get();
+  return busy(btn,async()=>{
+    try{await FID.verify()}catch(e){toast(FID.label()+" 沒有通過，請再試一次或改用密碼");return}
+    const s=await API.session();
+    if(!s||s.user.id!==f.uid){FID.set(null);FID.lock(false);toast("登入已過期，請用密碼登入一次");viewLogin();return}
+    FID.lock(false);await afterLogin(s.user.id);toast("歡迎回來 "+state.user.name);goTo("search")})}
+// 用密碼登入成功後，問一次要不要開啟 Face ID
+async function offerFaceId(){
+  if(FID.get()&&FID.get().uid===uid())return;if(store.get("p_fid_skip_"+uid(),false))return;if(!await FID.supported())return;
+  $("#overlay").innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="開啟 ${FID.label()}">
+    <h2 style="margin:0">下次用 ${FID.label()} 登入？</h2><p class="note" style="margin:0">開啟後，登出再回來時不用輸入密碼，看一下手機就能登入。只在這支手機有效。</p>
+    <button class="btn full" id="fidOn">開啟 ${FID.label()}</button><button class="btn ghost full" id="fidNo">以後再說</button></div></div>`;
+  $("#fidNo").onclick=()=>{store.set("p_fid_skip_"+uid(),true);$("#overlay").innerHTML=""};
+  $("#fidOn").onclick=e=>busy(e.currentTarget,async()=>{try{await FID.enable()}catch(err){toast("沒有開啟："+(err.name==="NotAllowedError"?"已取消":"這支手機不支援"));return}
+    $("#overlay").innerHTML="";toast("已開啟 "+FID.label()+" 登入")});
+}
+
 /* ===== 登入 / 註冊：1 帳號密碼 → 2 選身分 → 3 依身分填資料 ===== */
 const goTo=h=>{if((location.hash||"#search").slice(1)===h)route();else location.hash=h};
 const pending=()=>!state.user?"":!state.user.role?"role":!state.user.onboarded?"info":"";
@@ -676,8 +719,8 @@ function viewLogin(){
   if(p==="role")return viewPickRole();
   if(p==="info")return viewOnboardInfo();
   if(state.user){goTo("search");return}
-  const mode=state.authMode||"login";
-  authShell(`<form class="panel" id="lf" novalidate>
+  const mode=state.authMode||"login",fid=FID.get();
+  authShell(`${fid&&mode==="login"?`<div class="panel" style="margin-bottom:12px"><button type="button" class="btn full fidbtn" id="fidLogin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9v1M15 9v1M12 9v4h-1M9 16c1.5 1 4.5 1 6 0"/></svg>用 ${FID.label()} 登入</button><p class="note" style="text-align:center;margin:0">${esc(fid.name||"")} ${esc(maskPhone(fid.phone))}</p></div>`:""}<form class="panel" id="lf" novalidate>
     <div class="seg2" role="tablist"><button type="button" role="tab" data-m="login" aria-selected="${mode==="login"}">登入</button><button type="button" role="tab" data-m="reg" aria-selected="${mode==="reg"}">註冊新帳號</button></div>
     <label class="f">帳號（手機號碼）<input id="lPhone" inputmode="numeric" maxlength="10" placeholder="0912345678" autocomplete="username" data-digits></label>
     <label class="f">密碼<input id="lPw" type="password" autocomplete="${mode==="reg"?"new-password":"current-password"}" placeholder="${mode==="reg"?"至少 6 碼":"請輸入密碼"}"></label>
@@ -688,6 +731,8 @@ function viewLogin(){
     ${mode==="login"?`<div class="auth-foot"><a href="#" id="forgot">忘記密碼？</a></div><p class="note" id="forgotNote" hidden style="text-align:center;margin:0">${support()}，核對身分後會幫你重設密碼。</p>`:""}
   </form>`);
   const err=m=>{$("#lErr").hidden=false;$("#lErr").textContent=m};
+  $("#fidLogin")&&($("#fidLogin").onclick=e=>faceLogin(e.currentTarget));
+  if(fid&&mode==="login"&&!viewLogin.tried&&FID.locked()){viewLogin.tried=true;setTimeout(()=>$("#fidLogin")&&$("#fidLogin").click(),300)}
   $("#lf").querySelectorAll("[data-m]").forEach(b=>b.onclick=ev=>{ev.preventDefault();state.authMode=b.dataset.m;viewLogin()});
   $("#forgot")&&($("#forgot").onclick=ev=>{ev.preventDefault();$("#forgotNote").hidden=false});
   $("#lf").onsubmit=ev=>{ev.preventDefault();
@@ -700,7 +745,8 @@ function viewLogin(){
     }else if(!pw)return err("請輸入密碼");
     busy(ev.submitter||$("#lf button[type=submit]"),async()=>{
       try{const s=mode==="reg"?await API.signUp(phone,pw):await API.signIn(phone,pw);await afterLogin(s.user.id)}catch(e){err(ERR(e));return}
-      if(!pending()){toast("登入成功，歡迎 "+state.user.name);goTo("search")}else route();
+      FID.lock(false);const f=FID.get();if(f&&f.uid!==uid())FID.set(null);
+      if(!pending()){toast("登入成功，歡迎 "+state.user.name);goTo("search");offerFaceId()}else route();
     });
   };
 }
@@ -747,11 +793,14 @@ function viewOnboardInfo(){
       const photo_url=await up(photo);
       const patch={name:biz?co:name,contact:name,line:$("#oLine").value.trim(),city,tax,photo_url,onboarded:true};
       await API.saveProfile(uid(),patch);Object.assign(u,mapProfile({...u,...patch,id:u.id,phone:u.phone,role:u.role,is_admin:u.is_admin}));
-      state.f={...state.f,city};save();toast("註冊完成，歡迎 "+u.name);goTo("search");
+      state.f={...state.f,city};save();toast("註冊完成，歡迎 "+u.name);goTo("search");offerFaceId();
     });
   };
 }
-async function logout(){try{await API.signOut()}catch(e){}state.user=null;state.authMode="login";DB.crews=[];DB.jobs=[];toast("已登出");route()}
+async function logout(full){
+  const f=FID.get();
+  if(full!==true&&f&&f.uid===uid()){FID.lock(true);viewLogin.tried=true;state.user=null;state.authMode="login";DB.crews=[];DB.jobs=[];toast("已登出，下次可用 "+FID.label()+" 登入");route();return}
+  try{await API.signOut()}catch(e){}FID.lock(false);state.user=null;state.authMode="login";DB.crews=[];DB.jobs=[];toast("已登出");route()}
 
 /* ===== 關於我 ===== */
 const MI={
@@ -780,7 +829,7 @@ function viewMe(){
     <a href="#notify" id="qsub">${MI.subs}篩選條件</a>
   </div>
   <div class="menu">
-    ${isAdmin()?`<a href="#admin"><span class="ic" style="background:#d6453d">${MI.lock}</span><span class="t">管理後台<small>工班認證、停用、會員密碼重設</small></span><span class="chev">›</span></a>`:""}
+    ${isAdmin()?`<a href="#admin"><span class="ic" style="background:#d6453d">${MI.lock}</span><span class="t">管理後台<small>工班認證、專業項目、會員密碼重設</small></span><span class="chev">›</span></a>`:""}
     <a href="#me-crew"><span class="ic" style="background:#f6b512">${MI.file}</span><span class="t">我的工班檔案<small>${mine?esc(mine.name)+"・點此修改資料":"工班免費註冊、登記區域與專業項目"}</small></span><span class="chev">›</span></a>
     <a href="#me-works"><span class="ic" style="background:#2fb5a8">${MI.photo}</span><span class="t">施工實績<small>上傳完工照片給業主看</small></span><span class="chev">›</span></a>
     <a href="#me-privacy"><span class="ic" style="background:#5cb85c">${MI.lock}</span><span class="t">隱私設定</span><span class="chev">›</span></a>
@@ -791,7 +840,7 @@ function viewMe(){
   $("#chkUpd").onclick=()=>{toast("正在檢查新版本…");if(window.checkForUpdate)window.checkForUpdate();else setTimeout(()=>location.reload(),800)};
   $("#mePhoto").onchange=e=>imgToData(e.target.files[0],320,d=>busy(null,async()=>{const url=await up(d);await API.saveProfile(uid(),{photo_url:url});state.user.photo=url;viewMe();toast("已更新大頭貼")}));
   $("#qsub").onclick=()=>{state.ntab="subs"};
-  $("#logout").onclick=logout;
+  $("#logout").onclick=()=>logout();
 }
 function viewMeContacts(){
   bar("聯絡紀錄","me");
@@ -827,9 +876,13 @@ function viewMeWorks(){
 function viewMePrivacy(){
   bar("隱私設定","me");const p=state.priv;
   $("#app").innerHTML=`<div class="menu" style="margin-top:0">
+    <label class="switch" id="fidRow" hidden><span>${FID.label()} 快速登入<br><span class="note">登出後看一下手機就能登入，只在這支手機有效</span></span><input type="checkbox" id="p1"${FID.get()&&FID.get().uid===uid()?" checked":""}></label>
     <label class="switch"><span>瀏覽工班時不留下紀錄<br><span class="note">對方的「誰看過我」不會出現你</span></span><input type="checkbox" id="p2"${p.hideViews?" checked":""}></label></div>
     <p class="note">你的工班電話與 LINE 只有登入的會員看得到。若要刪除帳號與所有資料，${support()}。</p>`;
   $("#p2").onchange=e=>{state.priv.hideViews=e.target.checked;save();toast("已更新設定")};
+  FID.supported().then(ok=>{if(ok&&$("#fidRow"))$("#fidRow").hidden=false});
+  $("#p1").onchange=e=>{const on=e.target.checked;if(!on){FID.set(null);toast("已關閉 "+FID.label()+" 登入");return}
+    busy(null,async()=>{try{await FID.enable();toast("已開啟 "+FID.label()+" 登入")}catch(err){e.target.checked=false;toast("沒有開啟："+(err.name==="NotAllowedError"?"已取消":"這支手機不支援"))}})};
 }
 function viewMeHelp(){
   bar("帳號與協助","me");
@@ -859,7 +912,9 @@ function viewTerms(){
 }
 
 /* ===== 工班檔案（註冊／修改） ===== */
-const allTrades=()=>[...new Set([...TRADES,...state.customTrades,...allCrews().flatMap(c=>c.trades),...allJobs().flatMap(j=>j.trades)])];
+const allTrades=()=>[...new Set([...DB.trades,...state.customTrades])];
+// 會員自訂的新項目存檔時加進共用選單
+const saveNewTrades=list=>{const n=list.filter(x=>!DB.trades.includes(x));if(n.length)return API.addTrades(n).then(()=>{DB.trades.push(...n)}).catch(()=>{});return Promise.resolve()};
 const msel=(n,options,ph,custom)=>`<div class="msel" data-ms="${n}"${custom?' data-custom="1"':""}><div class="tags"></div>
   <div class="combo"><input class="cq" type="search" autocomplete="off" enterkeyhint="done" placeholder="🔍 輸入關鍵字搜尋${ph.replace("選擇","")}" aria-label="${ph}"><div class="opts" role="listbox" hidden></div></div></div>`;
 function bindMsel(root,init={}){root.querySelectorAll(".msel").forEach(box=>{const n=box.dataset.ms,custom=!!box.dataset.custom,tags=box.querySelector(".tags"),q=box.querySelector(".cq"),panel=box.querySelector(".opts");const vals=[...(init[box.dataset.ms]||[])];
@@ -935,7 +990,7 @@ function viewRegister(onboard){
     if(miss.length)return E("請填寫："+miss.join("、"));
     busy(fm.querySelector("button[type=submit]"),async()=>{
       try{
-        row.photo_url=await up(photo);row.logo_url=await up(logo);
+        row.photo_url=await up(photo);row.logo_url=await up(logo);await saveNewTrades(row.trades);
         if(ed){await API.update("crews",ed.id,row)}
         else{
           const id=newId();await API.insert("crews",{id,...row});
@@ -991,7 +1046,7 @@ function viewJobs(){
       const j={id:newId(),title:$("#jTitle").value.trim(),city:$("#jCity").value,dist:$("#jDist").value,start_text:$("#jStart").value.trim()||"可討論",budget:$("#jBudget").value.trim()||"依報價",phone:$("#jPhone").value.trim(),owner_name:state.user.name||"會員",trades:checked(e.target,"jt"),descr:$("#jDesc").value.trim()};
       const miss=[!j.title&&"標題",!j.city&&"縣市",!j.trades.length&&"專業項目",!/^0\d{8,9}$/.test(j.phone)&&"聯絡電話（只填數字）"].filter(Boolean);
       if(miss.length){$("#jErr").hidden=false;$("#jErr").textContent="請填寫："+miss.join("、");return}
-      busy(e.target.querySelector("button[type=submit]"),async()=>{await API.insert("jobs",j);await refresh();toast("工程需求已發布");viewJobs()})});
+      busy(e.target.querySelector("button[type=submit]"),async()=>{await saveNewTrades(j.trades);await API.insert("jobs",j);await refresh();toast("工程需求已發布");viewJobs()})});
   };
 }
 
@@ -1002,7 +1057,7 @@ function viewAdmin(){
   const t=state.atab||"crews";
   $("#app").innerHTML=`
   <div class="kpi"><div><b>${allCrews().length}</b><span>工班</span></div><div><b>${allJobs().length}</b><span>工程需求</span></div><div><b id="kMem">…</b><span>會員</span></div></div>
-  <div class="seg" role="tablist">${[["crews","工班"],["jobs","工程需求"],["members","會員"]].map(([k,l])=>`<button role="tab" data-at="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
+  <div class="seg" role="tablist" style="grid-template-columns:repeat(4,1fr)">${[["crews","工班"],["jobs","工程需求"],["trades","專業項目"],["members","會員"]].map(([k,l])=>`<button role="tab" data-at="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
   <label class="f" style="margin-bottom:10px">搜尋<input id="aQ" placeholder="輸入名稱、電話或地區"></label>
   <div class="nlist" id="aList"><div class="subrow"><span class="note">載入中…</span></div></div>
   <p class="note">工班停用後不會出現在搜尋結果，評價會保留，手機／LINE／統編也不能再註冊新的工班。</p>`;
@@ -1017,6 +1072,14 @@ function viewAdmin(){
   API.adminProfiles().then(ps=>{$("#kMem")&&($("#kMem").textContent=ps.length);
     if(t==="members")draw(ps.map(p=>`<div class="subrow" data-q="${esc(p.phone+p.name+p.city)}"><div class="body"><b>${esc(p.name||"（未填）")}</b><div class="sub">${esc(p.phone)}・${ROLE[p.role]||"未選身分"}${p.is_admin?"・管理員":""}・${fmtDate(p.created_at)} 加入</div></div><input type="password" placeholder="新密碼" hidden style="width:96px"><button class="btn sm ghost" data-pw="${esc(p.phone)}">重設密碼</button></div>`))}).catch(e=>toast(ERR(e)));
   if(t==="crews")draw(DB.crews.map(c=>`<div class="subrow" data-q="${esc(c.name+c.phone+c.line+c.cities.join("")+c.trades.join(""))}"><div class="body"><b>${esc(c.name)}</b>${c.verified?' <span class="badge ok">認證</span>':""}${c.top?' <span class="badge top">置頂</span>':""}${c.deleted?' <span class="badge">已停用</span>':""}<div class="sub">${esc(kindOf(c))}・${esc(c.phone)}・${esc(c.cities.join("、"))}・${esc(c.trades.join("、"))}</div></div><button class="btn sm ghost" data-view="${c.id}">管理</button></div>`));
+  if(t==="trades"){
+    const used=n=>allCrews().filter(c=>c.trades.includes(n)).length+allJobs().filter(j=>j.trades.includes(n)).length;
+    draw([`<form class="subrow" id="tAdd"><input id="tName" maxlength="20" placeholder="新增專業項目，例如：植栽" style="flex:1;min-width:0"><button class="btn sm" type="submit">新增</button></form>`,
+      ...DB.trades.map(n=>`<div class="subrow" data-q="${esc(n)}"><div class="body"><b>${esc(n)}</b><div class="sub">${used(n)} 個工班／需求使用中</div></div><button class="btn sm ghost" data-tdel="${esc(n)}">刪除</button></div>`)]);
+    $("#tAdd").onsubmit=e=>{e.preventDefault();const n=$("#tName").value.trim();if(!n)return;if(DB.trades.includes(n)){toast("已經有「"+n+"」了");return}
+      busy(e.target.querySelector("button"),async()=>{await API.addTrades([n]);await refresh();toast("已新增「"+n+"」");viewAdmin()})};
+    document.querySelectorAll("[data-tdel]").forEach(b=>b.onclick=()=>armDelete(b,()=>busy(b,async()=>{await API.delTrade(b.dataset.tdel);await refresh();toast("已刪除「"+b.dataset.tdel+"」，已使用的工班不受影響");viewAdmin()})));
+  }
   if(t==="jobs")draw(allJobs().map(j=>`<div class="subrow" data-q="${esc(j.title+j.city+j.owner+j.phone)}"><div class="body"><b>${esc(j.title)}</b><div class="sub">${esc(j.city+(j.dist||""))}・${esc(j.owner)}・${esc(j.phone)}</div></div><button class="btn sm ghost" data-adj="${j.id}">刪除</button></div>`));
 }
 function viewFollow(){
@@ -1076,7 +1139,7 @@ window.addEventListener("hashchange",()=>route());
 (async function boot(){
   route();
   if(!sb&&!window.__API_MOCK__){ready=true;document.body.classList.add("gated");$("#app").innerHTML=`<div class="auth"><div class="auth-brand"><div class="auth-logo"><span class="one">1</span>998</div></div><div class="panel"><b>尚未連接雲端資料庫</b><p class="note" style="margin:0">請在 config.js 填入 Supabase 的 Project URL 與 anon key。</p></div></div>`;return}
-  try{const s=await API.session();if(s)await afterLogin(s.user.id)}catch(e){console.error(e);state.user=null;toast(ERR(e))}
+  try{const s=await API.session();if(s&&!(FID.locked()&&FID.get()))await afterLogin(s.user.id)}catch(e){console.error(e);state.user=null;toast(ERR(e))}
   ready=true;route();
 })();
 

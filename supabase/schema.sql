@@ -301,3 +301,13 @@ begin
 end $$;
 revoke all on function public.register_phone(text, text) from public;
 grant execute on function public.register_phone(text, text) to anon, authenticated;
+
+-- ========== 資料表權限 ==========
+-- 新版 Supabase 專案不會自動把資料表開放給 App，這裡明確授權（實際能看能改什麼仍由上面的 RLS 規則控管）
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.my_events() to authenticated;
+grant execute on function public.admin_reset_password(text, text) to authenticated;
+grant execute on function public.register_phone(text, text) to anon, authenticated;

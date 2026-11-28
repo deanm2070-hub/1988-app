@@ -306,6 +306,9 @@ body::before{display:none!important}
 .terms h2{font-size:17px;margin:4px 0 0}.terms p{margin:0;line-height:1.7;font-size:14px}
 .btn[disabled]{opacity:.6;pointer-events:none}
 a.btn{text-decoration:none;text-align:center}
+.sbar{display:grid;grid-template-columns:5.5em 1fr auto;gap:8px;align-items:center;font-size:14px}.sbar i{height:10px;background:var(--surface2);border-radius:99px;overflow:hidden}.sbar em{display:block;height:100%;background:var(--orange);border-radius:99px}.sbar small{grid-column:2/-1;color:var(--muted);font-size:12px;margin-top:-6px}
+.daily{display:grid;grid-template-columns:repeat(14,1fr);gap:3px;height:120px;align-items:end}.daily div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--muted)}.daily i{width:100%;min-height:2px;background:var(--orange);border-radius:3px 3px 0 0}.daily b{color:var(--fg);font-size:10px}
+.live{color:var(--ok)!important}
 .fidbtn{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;padding:14px}.fidbtn svg{width:24px;height:24px}
 </style>
 </head>
@@ -357,7 +360,7 @@ const ICON={
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
 
-const APP_VERSION="1.1.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="1.2.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const CFG=window.APP_CONFIG||{};
 
@@ -417,6 +420,8 @@ const API=window.__API_MOCK__||{
   async event(kind,crew_id,job_id){try{await sb.from("events").insert({kind,crew_id:crew_id||null,job_id:job_id||null})}catch(e){}},
   async upload(uid,dataUrl){const blob=await (await fetch(dataUrl)).blob();const path=`${uid}/${crypto.randomUUID()}.jpg`;
     await q(sb.storage.from("media").upload(path,blob,{contentType:"image/jpeg",cacheControl:"31536000"}));return sb.storage.from("media").getPublicUrl(path).data.publicUrl},
+  async touch(){try{await sb.rpc("touch")}catch(e){}},
+  async stats(){return q(sb.rpc("admin_stats"))},
   async adminProfiles(){return q(sb.from("profiles").select("*").order("created_at",{ascending:false}).limit(5000))},
   async adminResetPw(phone,pw){await q(sb.rpc("admin_reset_password",{p_phone:phone,p_password:pw}))}
 };
@@ -440,7 +445,7 @@ async function refresh(){
   state.jfavs=m.follows.filter(x=>x.kind==="job").map(x=>x.target_id);
   state.subs=m.filters;state.contacted=m.contacted;state.events=m.events||[];
 }
-async function afterLogin(id){state.user=mapProfile(await API.profile(id));await refresh()}
+async function afterLogin(id){state.user=mapProfile(await API.profile(id));API.touch();await refresh()}
 
 /* ===== 共用 ===== */
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1054,10 +1059,10 @@ function viewJobs(){
 function viewAdmin(){
   bar("管理後台","me");
   if(!isAdmin()){$("#app").innerHTML=`<div class="gate"><div>需要管理員權限</div></div>`;return}
-  const t=state.atab||"crews";
+  const t=state.atab||"stats";
   $("#app").innerHTML=`
   <div class="kpi"><div><b>${allCrews().length}</b><span>工班</span></div><div><b>${allJobs().length}</b><span>工程需求</span></div><div><b id="kMem">…</b><span>會員</span></div></div>
-  <div class="seg" role="tablist" style="grid-template-columns:repeat(4,1fr)">${[["crews","工班"],["jobs","工程需求"],["trades","專業項目"],["members","會員"]].map(([k,l])=>`<button role="tab" data-at="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
+  <div class="seg" role="tablist" style="grid-template-columns:repeat(5,1fr)">${[["stats","統計"],["crews","工班"],["jobs","工程需求"],["trades","專業項目"],["members","會員"]].map(([k,l])=>`<button role="tab" data-at="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
   <label class="f" style="margin-bottom:10px">搜尋<input id="aQ" placeholder="輸入名稱、電話或地區"></label>
   <div class="nlist" id="aList"><div class="subrow"><span class="note">載入中…</span></div></div>
   <p class="note">工班停用後不會出現在搜尋結果，評價會保留，手機／LINE／統編也不能再註冊新的工班。</p>`;
@@ -1072,6 +1077,24 @@ function viewAdmin(){
   API.adminProfiles().then(ps=>{$("#kMem")&&($("#kMem").textContent=ps.length);
     if(t==="members")draw(ps.map(p=>`<div class="subrow" data-q="${esc(p.phone+p.name+p.city)}"><div class="body"><b>${esc(p.name||"（未填）")}</b><div class="sub">${esc(p.phone)}・${ROLE[p.role]||"未選身分"}${p.is_admin?"・管理員":""}・${fmtDate(p.created_at)} 加入</div></div><input type="password" placeholder="新密碼" hidden style="width:96px"><button class="btn sm ghost" data-pw="${esc(p.phone)}">重設密碼</button></div>`))}).catch(e=>toast(ERR(e)));
   if(t==="crews")draw(DB.crews.map(c=>`<div class="subrow" data-q="${esc(c.name+c.phone+c.line+c.cities.join("")+c.trades.join(""))}"><div class="body"><b>${esc(c.name)}</b>${c.verified?' <span class="badge ok">認證</span>':""}${c.top?' <span class="badge top">置頂</span>':""}${c.deleted?' <span class="badge">已停用</span>':""}<div class="sub">${esc(kindOf(c))}・${esc(c.phone)}・${esc(c.cities.join("、"))}・${esc(c.trades.join("、"))}</div></div><button class="btn sm ghost" data-view="${c.id}">管理</button></div>`));
+  if(t==="stats"){$("#aQ").closest("label").hidden=true;$("#aList").outerHTML=`<div id="aStats"><p class="note">載入中…</p></div>`;
+    API.stats().then(s=>{const R={crew:"工班",owner:"業主",biz:"營造／統包",none:"未選身分"};
+      const bars=(rows,max)=>rows.map(r=>`<div class="sbar"><span>${esc(r[0])}</span><i><em style="width:${max?Math.max(2,Math.round(r[1]/max*100)):0}%"></em></i><b>${r[1]}</b>${r[2]!=null?`<small>工班 ${r[2]}</small>`:""}</div>`).join("");
+      const dmax=Math.max(1,...s.daily.map(x=>x.n));
+      $("#aStats").innerHTML=`
+      <div class="kpi"><div><b class="live">${s.online}</b><span>目前在線</span></div><div><b>${s.active_today}</b><span>今天上線</span></div><div><b>${s.active_7d}</b><span>7 天內上線</span></div></div>
+      <div class="kpi" style="margin-top:8px"><div><b>${s.total}</b><span>註冊會員</span></div><div><b>${s.today}</b><span>今天新註冊</span></div><div><b>${s.d7}</b><span>7 天新註冊</span></div></div>
+      <div class="kpi" style="margin-top:8px"><div><b>${s.crews}</b><span>工班</span></div><div><b>${s.jobs}</b><span>工程需求</span></div><div><b>${s.reviews}</b><span>評價</span></div></div>
+      <div class="panel" style="margin-top:12px"><h2 style="margin:0;font-size:16px">最近 14 天新註冊</h2>
+        <div class="daily">${s.daily.map(x=>`<div title="${x.d}：${x.n} 人"><b>${x.n||""}</b><i style="height:${Math.round(x.n/dmax*100)}%"></i><span>${x.d.slice(3)}</span></div>`).join("")}</div>
+        <p class="note" style="margin:0">30 天內共 ${s.d30} 人註冊</p></div>
+      <div class="panel" style="margin-top:12px"><h2 style="margin:0;font-size:16px">會員身分</h2>${bars(Object.entries(s.roles).map(([k,n])=>[R[k]||k,n]).sort((a,b)=>b[1]-a[1]),s.total)}</div>
+      <div class="panel" style="margin-top:12px"><h2 style="margin:0;font-size:16px">會員所在縣市</h2>${s.cities.length?bars(s.cities.map(x=>[x.city,x.n,x.crew]),s.cities[0].n):`<p class="note">還沒有資料</p>`}</div>
+      <div class="panel" style="margin-top:12px"><h2 style="margin:0;font-size:16px">工班服務縣市</h2><p class="note" style="margin:0">一個工班可以服務多個縣市</p>${s.crew_cities.length?bars(s.crew_cities.map(x=>[x.city,x.n]),s.crew_cities[0].n):`<p class="note">還沒有工班</p>`}</div>
+      <p class="note">「在線」是指最近 5 分鐘內有開著 App 的會員。統計更新時間：${new Date().toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit"})}</p>`;
+    }).catch(e=>{$("#aStats").innerHTML=`<p class="note">${esc(ERR(e))}（請確認已在 Supabase 執行最新的 schema.sql）</p>`});
+    API.adminProfiles().catch(()=>{});
+  }
   if(t==="trades"){
     const used=n=>allCrews().filter(c=>c.trades.includes(n)).length+allJobs().filter(j=>j.trades.includes(n)).length;
     draw([`<form class="subrow" id="tAdd"><input id="tName" maxlength="20" placeholder="新增專業項目，例如：植栽" style="flex:1;min-width:0"><button class="btn sm" type="submit">新增</button></form>`,
@@ -1136,6 +1159,9 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&state.user&&!pending()&&Date.now()-DB.loadedAt>60000)
   refresh().then(()=>{if(!$("#overlay").innerHTML)rerender();renderTabs(((location.hash||"#search").slice(1).startsWith("me")?"me":(location.hash||"#search").slice(1)))}).catch(()=>{})});
 window.addEventListener("hashchange",()=>route());
+// 在線人數：App 開著時每分鐘回報一次
+setInterval(()=>{if(document.visibilityState==="visible"&&state.user&&!pending())API.touch()},60000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&state.user&&!pending())API.touch()});
 (async function boot(){
   route();
   if(!sb&&!window.__API_MOCK__){ready=true;document.body.classList.add("gated");$("#app").innerHTML=`<div class="auth"><div class="auth-brand"><div class="auth-logo"><span class="one">1</span>998</div></div><div class="panel"><b>尚未連接雲端資料庫</b><p class="note" style="margin:0">請在 config.js 填入 Supabase 的 Project URL 與 anon key。</p></div></div>`;return}

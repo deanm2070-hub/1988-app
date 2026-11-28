@@ -31,11 +31,7 @@ body{margin:0}img{max-width:100%}[hidden]{display:none!important}
   --f-mono:"JetBrains Mono",ui-monospace,monospace;
   color-scheme:dark;
 }
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
-  --bg:#f2f4f8; --surface:#ffffff; --surface2:#eef1f6; --fg:#14213d; --muted:#5a6479; --line:#dde2eb;
-  --bar:#ffffff; --navy:#132a5c; --navy2:#2b4f99; --on-navy:#ffffff;
-  --orange:#ef6c00; --on-orange:#ffffff; --yellow:#f6b512; --on-yellow:#14213d;
-  --ok:#14804a; --warn:#b4480b; --chip:#e8edf5; --star:#e89a00; --pill:#14213d; color-scheme:light}}
+/* 一律深色：不跟手機的淺色模式切換 */
 :root[data-theme="light"]{
   --bg:#f2f4f8; --surface:#ffffff; --surface2:#eef1f6; --fg:#14213d; --muted:#5a6479; --line:#dde2eb;
   --bar:#ffffff; --navy:#132a5c; --navy2:#2b4f99; --on-navy:#ffffff;
@@ -60,7 +56,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .tabbar a{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 2px 6px;border-radius:999px;color:var(--fg);text-decoration:none;font-size:12px;font-weight:500;white-space:nowrap}
 .tabbar a svg{width:24px;height:24px}
 .tabbar a[aria-current="page"]{background:var(--pill);color:var(--orange)}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .tabbar a[aria-current="page"]{color:var(--yellow)}}
 :root[data-theme="light"] .tabbar a[aria-current="page"]{color:var(--yellow)}
 .dot{position:absolute;top:3px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--orange);color:var(--on-orange);font-size:11px;font-weight:700;line-height:18px;text-align:center}
 main{padding-block:14px 24px}
@@ -379,7 +374,7 @@ const ICON={
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.31.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="0.31.1",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const PLANS=[
   {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},

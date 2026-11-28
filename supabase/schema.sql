@@ -320,6 +320,42 @@ create policy "trades add" on public.trade_options for insert to authenticated w
 drop policy if exists "trades delete" on public.trade_options;
 create policy "trades delete" on public.trade_options for delete to authenticated using (public.is_admin());
 
+-- ========== 後台統計：在線人數、註冊人數、縣市分布 ==========
+alter table public.profiles add column if not exists last_seen timestamptz;
+create index if not exists profiles_last_seen on public.profiles(last_seen);
+-- App 開著時每分鐘回報一次「我在線上」
+create or replace function public.touch() returns void
+language sql security definer set search_path = public as $$
+  update public.profiles set last_seen = now() where id = auth.uid()
+$$;
+create or replace function public.admin_stats() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r jsonb; tz text := 'Asia/Taipei';
+begin
+  if not public.is_admin() then raise exception '需要管理員權限'; end if;
+  select jsonb_build_object(
+    'online',   (select count(*) from profiles where last_seen > now() - interval '5 minutes'),
+    'active_today', (select count(*) from profiles where (last_seen at time zone tz)::date = (now() at time zone tz)::date),
+    'active_7d',(select count(*) from profiles where last_seen > now() - interval '7 days'),
+    'total',    (select count(*) from profiles),
+    'today',    (select count(*) from profiles where (created_at at time zone tz)::date = (now() at time zone tz)::date),
+    'd7',       (select count(*) from profiles where created_at > now() - interval '7 days'),
+    'd30',      (select count(*) from profiles where created_at > now() - interval '30 days'),
+    'crews',    (select count(*) from crews where deleted_at is null),
+    'jobs',     (select count(*) from jobs),
+    'reviews',  (select count(*) from reviews),
+    'roles',    (select coalesce(jsonb_object_agg(k, n), '{}'::jsonb) from (select coalesce(role,'none') k, count(*) n from profiles group by 1) x),
+    'cities',   (select coalesce(jsonb_agg(jsonb_build_object('city', k, 'n', n, 'crew', c) order by n desc), '[]'::jsonb) from
+                  (select coalesce(nullif(city,''),'未填') k, count(*) n, count(*) filter (where role='crew') c from profiles group by 1) x),
+    'crew_cities', (select coalesce(jsonb_agg(jsonb_build_object('city', k, 'n', n) order by n desc), '[]'::jsonb) from
+                  (select unnest(cities) k, count(*) n from crews where deleted_at is null group by 1) x),
+    'daily',    (select jsonb_agg(jsonb_build_object('d', to_char(d,'MM/DD'), 'n',
+                   (select count(*) from profiles where (created_at at time zone tz)::date = d)) order by d)
+                 from generate_series((now() at time zone tz)::date - 13, (now() at time zone tz)::date, interval '1 day') g(d0), lateral (select g.d0::date d) z)
+  ) into r;
+  return r;
+end $$;
+
 -- ========== 資料表權限 ==========
 -- 新版 Supabase 專案不會自動把資料表開放給 App，這裡明確授權（實際能看能改什麼仍由上面的 RLS 規則控管）
 grant usage on schema public to anon, authenticated;
@@ -329,3 +365,5 @@ grant execute on function public.is_admin() to anon, authenticated;
 grant execute on function public.my_events() to authenticated;
 grant execute on function public.admin_reset_password(text, text) to authenticated;
 grant execute on function public.register_phone(text, text) to anon, authenticated;
+grant execute on function public.touch() to authenticated;
+grant execute on function public.admin_stats() to authenticated;

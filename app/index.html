@@ -356,7 +356,7 @@ const ICON={
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
 
-const APP_VERSION="1.0.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="1.0.1",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const CFG=window.APP_CONFIG||{};
 
@@ -383,13 +383,12 @@ function ERR(e){const m=(e&&(e.message||e.error_description||e.msg))||String(e);
   if(/rate limit|too many/i.test(m))return "操作太頻繁，請稍等一下再試";
   if(/Failed to fetch|NetworkError|Load failed|network/i.test(m))return "網路連線不穩，請稍後再試";
   if(/JWT|session|not authenticated/i.test(m))return "登入已過期，請重新登入";
-  const hit=m.match(/(不能評價自己的工班|需要管理員權限|找不到這個手機號碼|密碼至少 6 碼)/);if(hit)return hit[1];
+  const hit=m.match(/(不能評價自己的工班|需要管理員權限|找不到這個手機號碼|密碼至少 6 碼|這個手機號碼已經註冊過，請改用登入|手機號碼格式不正確)/);if(hit)return hit[1];
   return "發生錯誤，請稍後再試（"+m.slice(0,80)+"）"}
 async function q(p){const {data,error}=await p;if(error)throw error;return data}
 const API=window.__API_MOCK__||{
   async session(){const {data}=await sb.auth.getSession();return data.session},
-  async signUp(phone,pw){const d=await q(sb.auth.signUp({email:phoneEmail(phone),password:pw,options:{data:{phone}}}));
-    if(!d.session)throw new Error("註冊完成但無法自動登入：請到 Supabase 關閉「Confirm email」");return d.session},
+  async signUp(phone,pw){await q(sb.rpc("register_phone",{p_phone:phone,p_password:pw}));return API.signIn(phone,pw)},
   async signIn(phone,pw){return (await q(sb.auth.signInWithPassword({email:phoneEmail(phone),password:pw}))).session},
   async signOut(){await sb.auth.signOut()},
   async profile(id){return q(sb.from("profiles").select("*").eq("id",id).single())},

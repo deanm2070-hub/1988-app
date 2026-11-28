@@ -3,5 +3,5 @@
 window.APP_CONFIG = {
   url: "https://ijgkjaeapejnblarxjry.supabase.co",
   anon: "sb_publishable_EAHD2E0zKlL8cMfD0ujJmQ_4GJJCt7I",  // publishable key（公開用）
-  support: ""   // 客服 LINE ID（顯示在忘記密碼、刪除帳號等說明）
+  support: "@018vwyre"   // 客服 LINE ID（顯示在忘記密碼、刪除帳號等說明）
 };

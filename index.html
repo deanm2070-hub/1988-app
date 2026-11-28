@@ -225,6 +225,19 @@ legend{font-size:12px;color:var(--muted);font-weight:500;padding:0 4px}
 @media (max-width:420px){.works{grid-template-columns:repeat(2,1fr)}}
 .work{border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--surface2)}
 .work .ph{aspect-ratio:4/3;max-width:100%;display:grid;place-items:center;font-family:var(--f-display);font-weight:900;font-size:20px;color:#fff}
+.work .pimg{display:block;width:100%;padding:0;border:0;background:var(--surface2);cursor:zoom-in}
+.work .pimg img,.wpic img{width:100%;height:100%;object-fit:cover;display:block}
+.work .addph{cursor:pointer;font-size:14px;font-weight:700;position:relative}
+.work .addph input,.wpic input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.wdel{display:block;margin-top:4px;font:inherit;font-size:12px;border:0;background:none;color:var(--warn);padding:0;cursor:pointer}
+.wrow{display:flex;gap:10px;align-items:stretch}
+.wpic{position:relative;flex:none;width:92px;min-height:92px;border:1.5px dashed var(--line);border-radius:10px;overflow:hidden;display:grid;place-items:center;color:var(--muted);font-size:13px;cursor:pointer;background:var(--surface2)}
+.wpic span{width:100%;height:100%;display:grid;place-items:center}
+.wfields{flex:1;min-width:0;display:grid;gap:8px}
+.lightbox{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:calc(48px + env(safe-area-inset-top,0px)) 12px 48px}
+.lightbox img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.lightbox .lbcap{position:absolute;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;color:#fff;font-size:14px}
+.lightbox button{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:18px}
 .work .cap{padding:6px 8px;font-size:12px;line-height:1.4}
 .work .cap span{color:var(--muted);display:block}
 .reviews{display:grid;gap:8px}
@@ -374,7 +387,7 @@ const ICON={
   plans:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
-const APP_VERSION="0.31.1",APP_UPDATED="2026/11/28";
+const APP_VERSION="0.32.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const PLANS=[
   {id:"free",name:"免費基本會員",price:0,unit:"",who:"業主 / 工班",perks:["搜尋所有工班與工程需求","每月可解鎖 1 位工班聯絡方式","可設定 3 組訂閱條件","工班可免費註冊、建立檔案"]},
@@ -390,13 +403,13 @@ const N_OWNER={
   contact:[["阿德泥作工程行","回覆了你的工程需求「30 年公寓浴室全翻修」","泥作・磁磚・防水","15 分鐘前",true],["彩虹油漆","對你的需求表示有興趣，可於下週到場估價","油漆・防水","3 小時前",true],["宏昌水電","查看了你的聯絡電話","水電・冷氣空調","昨天",false]],
   viewers:[["阿德泥作工程行","泥作","台北市","20 分鐘前"],["木森系統木作","木作","台中市","2 小時前"],["彩虹油漆","油漆","新北市","昨天"]]};
 
-const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 let state={plan:store.get("plan","free"),unlocked:store.get("unlocked",[]),myCrews:store.get("myCrews2",[]),myJobs:store.get("myJobs2",[]),
   f:Object.assign({city:"",dist:"",trade:"",kw:"",verified:false,sort:"top"},store.get("filters2",{})),
   user:store.get("user",null),myReviews:store.get("myReviews",{}),jfavs:store.get("jfavs",[]),deleted:store.get("deleted",[]),jf:Object.assign({city:"",dist:"",trade:"",kw:"",sort:"new",priced:false},store.get("jf",{})),customTrades:store.get("customTrades",[]),favs:store.get("favs",[]),subs:store.get("subs",null),seen:store.get("seen",false),
   priv:Object.assign({showPhone:true,hideViews:false,pushNew:true},store.get("priv",{})),ntab:"contact",after:"notify"};
 if(!state.subs)state.subs=[{city:"新北市",dist:"",trade:"泥作"},{city:"台北市",dist:"大安區",trade:""}];
-const save=()=>{syncBadge();if(typeof syncAccount==="function")syncAccount();["myReviews","deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));store.set("myCrews2",state.myCrews);store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
+const save=()=>{syncBadge();if(typeof syncAccount==="function")syncAccount();["myReviews","deleted","customTrades","plan","unlocked","favs","jfavs","subs","seen","priv","user"].forEach(k=>store.set(k,state[k]));if(!store.set("myCrews2",state.myCrews))toast("手機儲存空間不足，照片太多或太大，請刪掉幾張再試");store.set("myJobs2",state.myJobs);store.set("filters2",state.f)};
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $=s=>document.querySelector(s);
 const allCrews=()=>[...state.myCrews,...SAMPLE_CREWS].filter(c=>!state.deleted.includes(c.id));
@@ -504,7 +517,7 @@ function openCrew(id){
     <div><div class="sec-title">專業項目</div><div class="chips" style="margin-top:6px">${c.trades.map(t=>`<span class="chip trade">${esc(t)}</span>`).join("")}${c.skills.map(s=>`<span class="chip">${esc(s)}</span>`).join("")}</div></div>
     <div><div class="sec-title">施工區域</div><p class="sub" style="margin:4px 0 0">${esc(areaText(c))}</p></div>
     <div><div class="sec-title"><span>施工實績</span><span>${c.works.length} 件</span></div>
-      ${c.works.length?`<div class="works" style="margin-top:6px">${c.works.map((w,i)=>`<div class="work"><div class="ph" style="background:${PH[i%PH.length]}">${esc(w[0].slice(0,2))}</div><div class="cap">${esc(w[0])}<span>${esc(w[1])} 完工</span></div></div>`).join("")}</div>`:`<p class="note">尚未上傳施工實績。</p>`}</div>
+      ${c.works.length?`<div class="works" style="margin-top:6px">${c.works.map((w,i)=>`<div class="work">${w[2]?`<button type="button" class="ph pimg" data-zoom="${i}" aria-label="放大 ${esc(w[0])} 照片"><img src="${w[2]}" alt="${esc(w[0])}"></button>`:`<div class="ph" style="background:${PH[i%PH.length]}">${esc(w[0].slice(0,2))}</div>`}<div class="cap">${esc(w[0])}<span>${esc(w[1])} 完工</span></div></div>`).join("")}</div>`:`<p class="note">尚未上傳施工實績。</p>`}</div>
     <div id="revBox">${reviewBlock(c)}</div>
     <div class="contact">
       <div class="row"><span>電話</span><span class="${see?"":"locked"}">${see?esc(c.phone):"09xx-xxx-xxx"}</span></div>
@@ -751,7 +764,7 @@ function viewMe(){
   <div class="menu">
     ${isAdmin()?`<a href="#admin"><span class="ic" style="background:#d6453d">${MI.lock}</span><span class="t">管理後台<small>管理工班、工程需求與專業項目</small></span><span class="chev">›</span></a>`:""}
     <a href="#me-crew"><span class="ic" style="background:#f6b512">${MI.file}</span><span class="t">我的工班檔案<small>${mine?esc(mine.name):"工班免費註冊、登記區域與專業項目"}</small></span><span class="chev">›</span></a>
-    <a href="#me-works"><span class="ic" style="background:#2fb5a8">${MI.photo}</span><span class="t">施工實績與評價<small>上傳作品、查看業主評價</small></span><span class="chev">›</span></a>
+    <a href="#me-works"><span class="ic" style="background:#2fb5a8">${MI.photo}</span><span class="t">施工實績<small>上傳完工照片給業主看</small></span><span class="chev">›</span></a>
     <a href="#plans"><span class="ic" style="background:#ef6c00">${MI.crown}</span><span class="t">會員方案<small>${esc(PLANS.find(p=>p.id===state.plan).name)}</small></span><span class="chev">›</span></a>
     <a href="#me-privacy"><span class="ic" style="background:#5cb85c">${MI.lock}</span><span class="t">隱私設定</span><span class="chev">›</span></a>
     <a href="#me-help"><span class="ic" style="background:#3b6fd8">${MI.help}</span><span class="t">帳號與協助<small>常見問題、聯絡客服</small></span><span class="chev">›</span></a>
@@ -778,8 +791,26 @@ function viewMeJobs(){
   $("#app").innerHTML=`<div class="list">${state.myJobs.length?state.myJobs.map(jobCard).join(""):`<div class="empty">還沒有發布工程需求。<br><a href="#jobs">到「找工作」發布第一筆需求</a></div>`}</div>`;
 }
 function viewMeWorks(){
-  bar("施工實績與評價","me");const c=state.myCrews[0];
-  $("#app").innerHTML=c?`<div class="list">${card(c)}</div><p class="note">在工班頁可看到你的施工實績與評價。正式版可上傳施工前後照片，業主完工後可留下評價。</p>`:`<div class="empty">你還沒有工班檔案。<br><a href="#me-crew">先免費註冊工班</a></div>`;bindCards();
+  bar("施工實績","me");const c=state.myCrews[0];
+  if(!c){$("#app").innerHTML=`<div class="empty">你還沒有工班檔案。<br><a href="#me-crew">先免費註冊工班</a></div>`;return}
+  $("#app").innerHTML=`<p class="lede">上傳完工照片，業主點開你的工班就看得到。點照片可以放大。</p>
+  <div class="works" id="myWorks">${c.works.map((w,i)=>`<div class="work">${w[2]?`<button type="button" class="ph pimg" aria-label="放大 ${esc(w[0])} 照片"><img src="${w[2]}" alt="${esc(w[0])}"></button>`:`<label class="ph addph" style="background:${PH[i%PH.length]}"><input type="file" accept="image/*" data-addpic="${i}" aria-label="幫 ${esc(w[0])} 加照片">＋照片</label>`}<div class="cap">${esc(w[0])}<span>${esc(w[1])} 完工</span><button type="button" class="wdel" data-wdel="${i}">刪除</button></div></div>`).join("")}</div>
+  ${c.works.length?"":`<p class="note">還沒有施工實績，從下方新增第一件。</p>`}
+  <form class="panel" id="wf" style="margin-top:14px" novalidate>
+    <h2 style="margin:0;font-size:16px">新增一件實績</h2>
+    <div class="wrow"><label class="wpic"><input type="file" id="nwp" accept="image/*" aria-label="實績照片"><span id="nwpv">＋照片</span></label>
+      <div class="wfields"><input id="nw" placeholder="案名，例如：大安區浴室翻新"><input id="nwy" placeholder="完工年份，例如：2026" inputmode="numeric"></div></div>
+    <p class="note" id="wErr" style="color:var(--warn);margin:0" hidden></p>
+    <button class="btn" type="submit">新增實績</button>
+  </form>
+  <p class="note">原型階段照片存在這支手機，大約可放 20～30 張；正式版會存到雲端，不限張數。</p>`;
+  let pic="";
+  $("#nwp").onchange=e=>imgToData(e.target.files[0],720,d=>{pic=d;$("#nwpv").innerHTML=`<img src="${d}" alt="照片預覽">`});
+  $("#wf").onsubmit=e=>{e.preventDefault();const n=$("#nw").value.trim(),y=$("#nwy").value.trim()||"—";
+    if(!n&&!pic){$("#wErr").hidden=false;$("#wErr").textContent="請填寫案名或選一張照片";return}
+    c.works.unshift([n||"施工實績",y,pic]);save();toast("已新增施工實績");viewMeWorks()};
+  document.querySelectorAll("[data-addpic]").forEach(inp=>inp.onchange=e=>imgToData(e.target.files[0],720,d=>{c.works[+inp.dataset.addpic][2]=d;save();toast("已加入照片");viewMeWorks()}));
+  document.querySelectorAll("[data-wdel]").forEach(b=>b.onclick=()=>armDelete(b,()=>{c.works.splice(+b.dataset.wdel,1);save();toast("已刪除");viewMeWorks()}));
 }
 function viewMePrivacy(){
   bar("隱私設定","me");const p=state.priv;
@@ -847,8 +878,8 @@ function viewRegister(onboard){
     <div class="f">專業項目（可選多個，找不到可直接新增）${msel("trade",allTrades(),"選擇專業項目",true)}</div>
     <label class="f">擅長工程（選填，用頓號分隔）<input id="rSkills" placeholder="例如：浴室翻新、外牆防水、老屋翻修"></label>
     <div class="f">施工區域（可選多個縣市）${msel("city",CITIES,"選擇縣市",false)}</div>
-    <fieldset><legend>施工實績（選填，最多 3 件）</legend>
-      <div style="display:grid;gap:8px">${[1,2,3].map(i=>`<div class="two"><input id="w${i}" placeholder="案名，例如：大安區浴室翻新"><input id="wy${i}" placeholder="完工年份，例如：2026" inputmode="numeric"></div>`).join("")}</div></fieldset>
+    <fieldset><legend>施工實績（選填，可放照片，之後可在「關於我」繼續新增）</legend>
+      <div style="display:grid;gap:10px">${[1,2,3].map(i=>`<div class="wrow"><label class="wpic"><input type="file" id="wp${i}" accept="image/*" aria-label="第 ${i} 件實績照片"><span id="wpv${i}">＋照片</span></label><div class="wfields"><input id="w${i}" placeholder="案名，例如：大安區浴室翻新"><input id="wy${i}" placeholder="完工年份，例如：2026" inputmode="numeric"></div></div>`).join("")}</div></fieldset>
     <label class="f">接案狀態<select id="rAvail"><option>可接案</option><option>兩週後可排</option><option>本月已滿</option></select></label>
     <label class="f">工班介紹<textarea id="rIntro" placeholder="擅長的工程、證照、可配合條件（夜間施工、提供發票等）"></textarea></label>
     <p class="note" id="rErr" style="color:var(--warn)" hidden></p>
@@ -861,13 +892,14 @@ function viewRegister(onboard){
   const setKind=()=>{const k=fm.querySelector('input[name="kind"]:checked').value;$("#nameLbl").textContent=KIND[k][0];$("#rName").placeholder=KIND[k][1];$("#taxRow").hidden=k!=="公司行號"};
   fm.querySelectorAll('input[name="kind"]').forEach(i=>i.onchange=setKind);
   $("#backRole")&&($("#backRole").onclick=ev=>{ev.preventDefault();state.user.pending="role";save();viewPickRole()});
-  let photo=u&&u.photo||"",logo="";
+  let photo=u&&u.photo||"",logo="";const wpics={};
+  [1,2,3].forEach(i=>$("#wp"+i).onchange=e=>imgToData(e.target.files[0],720,d=>{wpics[i]=d;$("#wpv"+i).innerHTML=`<img src="${d}" alt="實績照片預覽">`}));
   $("#rPhoto").onchange=e=>imgToData(e.target.files[0],320,d=>{photo=d;$("#pvPhoto").innerHTML=`<img src="${d}" alt="大頭貼預覽">`});
   $("#rLogo").onchange=e=>imgToData(e.target.files[0],400,d=>{logo=d;$("#pvLogo").innerHTML=`<img src="${d}" alt="LOGO 預覽">`});
   fm.addEventListener("submit",e=>{
     e.preventDefault();
     const cities=checked(fm,"city"),dists={};
-    const works=[1,2,3].map(i=>[$("#w"+i).value.trim(),$("#wy"+i).value.trim()||"—"]).filter(w=>w[0]);
+    const works=[1,2,3].map(i=>[$("#w"+i).value.trim()||(wpics[i]?"施工實績":""),$("#wy"+i).value.trim()||"—",wpics[i]||""]).filter(w=>w[0]);
     const kind=fm.querySelector('input[name="kind"]:checked').value,tax=$("#rTax").value.trim();
     if(kind==="公司行號"&&!/^\d{8}$/.test(tax)){$("#rErr").hidden=false;$("#rErr").textContent=tax?"統一編號應為 8 位數字":"公司行號請填寫統一編號";return}
     const c={id:"m"+Date.now(),kind,tax:kind==="公司行號"?tax:"",name:$("#rName").value.trim(),boss:$("#rBoss").value.trim(),phone:$("#rPhone").value.trim(),line:$("#rLine").value.trim(),
@@ -1006,6 +1038,8 @@ document.addEventListener("touchend",e=>{if(!sw)return;const c=e.changedTouches[
   const i=TABS.findIndex(x=>x[0]===cur);if(i<0)return;const j=i+(dx<0?1:-1);if(j<0||j>=TABS.length)return;
   slideDir=dx<0?1:-1;location.hash=TABS[j][0]},{passive:true});
 let slideDir=0;
+document.addEventListener("click",e=>{const z=e.target.closest&&e.target.closest(".pimg");if(!z)return;e.stopPropagation();const im=z.querySelector("img");
+  const lb=document.createElement("div");lb.className="lightbox";lb.innerHTML=`<img src="${im.src}" alt="${esc(im.alt)}"><div class="lbcap">${esc(im.alt)}</div><button type="button" aria-label="關閉">✕</button>`;lb.onclick=()=>lb.remove();document.body.appendChild(lb)},true);
 document.addEventListener("click",e=>{const f=e.target.closest&&e.target.closest("[data-follow]");if(!f)return;e.stopPropagation();
   const [k,id]=f.dataset.follow.split(":");const on=toggleFollow(k,id);
   if((location.hash||"").slice(1)==="follow"){route();return}

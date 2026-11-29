@@ -360,7 +360,7 @@ const ICON={
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
 
-const APP_VERSION="1.3.3",APP_UPDATED="2026/11/28";
+const APP_VERSION="1.3.4",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const CFG=window.APP_CONFIG||{};
 
@@ -548,7 +548,7 @@ function openCrew(id){
   if(!mine&&!state.priv.hideViews&&!openCrew.seen.has(id)){openCrew.seen.add(id);API.event("view",id)}
   $("#overlay").innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(c.name)}">
     <div class="sheet-top"><button class="btn sm ghost follow${fav?" on":""}" id="fav">${fav?"♥ 已關注":"♡ 關注"}</button><button class="btn sm ghost" id="close">關閉</button></div>
-    <div class="card-head">${av(c)}<div class="card-title"><h2>${esc(c.name)}</h2><div class="sub">負責人 ${esc(c.boss)}・<span class="star">★</span> ${rt?rt.toFixed(1):"尚無評價"}・年資 ${c.years} 年</div></div>${lg(c)}</div>
+    <div class="card-head">${(c.photo||c.logo)?`<div class="avatar pimg" role="button" aria-label="看大頭照" style="cursor:zoom-in"><img src="${esc(c.photo||c.logo)}" alt="${esc(c.name)}"></div>`:av(c)}<div class="card-title"><h2>${esc(c.name)}</h2><div class="sub">負責人 ${esc(c.boss)}・<span class="star">★</span> ${rt?rt.toFixed(1):"尚無評價"}・年資 ${c.years} 年</div></div>${lg(c)}</div>
     <div class="badges">${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}${c.tax?"・統編 "+esc(c.tax):""}</span><span class="badge">${esc(c.avail)}</span>${c.deleted?'<span class="badge">已停用</span>':""}</div>
     ${isAdmin()?`<div class="adminbar"><b>管理員</b><button class="btn sm ghost" data-adm="verified">${c.verified?"取消認證":"✓ 設為認證工班"}</button><button class="btn sm ghost" data-adm="top">${c.top?"取消置頂":"設為置頂"}</button><button class="btn sm ghost" data-adm="deleted">${c.deleted?"恢復工班":"停用工班"}</button></div>`:""}
     <p style="margin:0;white-space:pre-line">${esc(c.intro)}</p>

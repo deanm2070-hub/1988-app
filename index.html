@@ -360,7 +360,7 @@ const ICON={
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
 
-const APP_VERSION="1.2.2",APP_UPDATED="2026/11/28";
+const APP_VERSION="1.3.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const CFG=window.APP_CONFIG||{};
 
@@ -468,7 +468,8 @@ const opts=(arr,sel,all)=>`<option value="">${all}</option>`+arr.map(x=>`<option
 const revs=c=>c.reviews;
 const rating=c=>{const r=revs(c);return r.length?r.reduce((s,x)=>s+x[1],0)/r.length:0};
 const starsHtml=(n,size)=>`<span class="stars"${size?` style="font-size:${size}px"`:""} aria-label="${n.toFixed?n.toFixed(1):n} 顆星">${[1,2,3,4,5].map(i=>`<span class="${n>=i-0.25?"on":n>=i-0.75?"half":""}">★</span>`).join("")}</span>`;
-const serves=(c,city,dist)=>c.cities.includes(city);
+const ALL_TW="全國";
+const serves=(c,city,dist)=>c.cities.includes(city)||c.cities.includes(ALL_TW);
 const areaText=c=>c.cities.join("、");
 const av=c=>`<div class="avatar">${c.photo?`<img src="${esc(c.photo)}" alt="" loading="lazy">`:esc(c.name[0])}</div>`;
 const lg=c=>c.logo?`<img class="clogo" src="${esc(c.logo)}" alt="${esc(c.name)} LOGO" loading="lazy">`:"";
@@ -923,7 +924,7 @@ const saveNewTrades=list=>{const n=list.filter(x=>!DB.trades.includes(x));if(n.l
 const msel=(n,options,ph,custom)=>`<div class="msel" data-ms="${n}"${custom?' data-custom="1"':""}><div class="tags"></div>
   <div class="combo"><input class="cq" type="search" autocomplete="off" enterkeyhint="done" placeholder="🔍 輸入關鍵字搜尋${ph.replace("選擇","")}" aria-label="${ph}"><div class="opts" role="listbox" hidden></div></div></div>`;
 function bindMsel(root,init={}){root.querySelectorAll(".msel").forEach(box=>{const n=box.dataset.ms,custom=!!box.dataset.custom,tags=box.querySelector(".tags"),q=box.querySelector(".cq"),panel=box.querySelector(".opts");const vals=[...(init[box.dataset.ms]||[])];
-  const pool=()=>n==="city"?CITIES:allTrades();
+  const pool=()=>n==="city"?[ALL_TW,...CITIES]:allTrades();
   const draw=()=>{tags.innerHTML=vals.map((v,i)=>`<span class="tag">${esc(v)}<button type="button" data-rm="${i}" aria-label="移除 ${esc(v)}">✕</button><input type="hidden" name="${n}" value="${esc(v)}"></span>`).join("")||'<span class="note">尚未選擇</span>';
     tags.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{vals.splice(+b.dataset.rm,1);draw();if(!panel.hidden)list()})};
   let items=[];
@@ -934,7 +935,7 @@ function bindMsel(root,init={}){root.querySelectorAll(".msel").forEach(box=>{con
     panel.hidden=false;
     panel.querySelectorAll("[data-i]").forEach(o=>{o.addEventListener("mousedown",e=>e.preventDefault());o.addEventListener("click",e=>{e.preventDefault();pick(items[+o.dataset.i])})})};
   const pick=it=>{if(!it)return;if(it.isNew&&!pool().includes(it.v)){state.customTrades.push(it.v);save();toast("已新增「"+it.v+"」，儲存後其他人也能選")}
-    if(!vals.includes(it.v))vals.push(it.v);q.value="";draw();panel.hidden=true};
+    if(n==="city"){if(it.v===ALL_TW)vals.length=0;else{const a=vals.indexOf(ALL_TW);if(a>=0)vals.splice(a,1)}}if(!vals.includes(it.v))vals.push(it.v);q.value="";draw();panel.hidden=true};
   q.addEventListener("focus",list);q.addEventListener("click",()=>{if(panel.hidden)list()});q.addEventListener("input",list);
   q.addEventListener("blur",()=>setTimeout(()=>{if(document.activeElement!==q)panel.hidden=true},250));
   panel.addEventListener("mousedown",e=>e.preventDefault());
@@ -966,7 +967,7 @@ function viewRegister(onboard){
     </div>
     <div class="f">專業項目（可選多個，找不到可直接新增）${msel("trade",allTrades(),"選擇專業項目",true)}</div>
     <label class="f">擅長工程（選填，用頓號分隔）<input id="rSkills" placeholder="例如：浴室翻新、外牆防水、老屋翻修" value="${ed?esc(ed.skills.join("、")):""}"></label>
-    <div class="f">施工區域（可選多個縣市）${msel("city",CITIES,"選擇縣市",false)}</div>
+    <div class="f">施工區域（可選多個縣市，全台都接請選「全國」）${msel("city",CITIES,"選擇縣市",false)}</div>
     ${ed?"":`<fieldset><legend>施工實績（選填，可放照片，之後可在「關於我」繼續新增）</legend>
       <div style="display:grid;gap:10px">${[1,2,3].map(i=>`<div class="wrow"><label class="wpic"><input type="file" id="wp${i}" accept="image/*" aria-label="第 ${i} 件實績照片"><span id="wpv${i}">＋照片</span></label><div class="wfields"><input id="w${i}" maxlength="80" placeholder="案名，例如：大安區浴室翻新"><input id="wy${i}" maxlength="20" placeholder="完工年份，例如：2026" inputmode="numeric"></div></div>`).join("")}</div></fieldset>`}
     <label class="f">接案狀態<select id="rAvail">${["可接案","兩週後可排","本月已滿"].map(x=>`<option${ed&&ed.avail===x?" selected":""}>${x}</option>`).join("")}</select></label>
@@ -1002,11 +1003,11 @@ function viewRegister(onboard){
           for(const i of [1,2,3]){const t=$("#w"+i).value.trim(),pic=wpics[i];if(!t&&!pic)continue;
             await API.insert("works",{crew_id:id,title:t||"施工實績",year:$("#wy"+i).value.trim()||"—",photo_url:await up(pic)})}
         }
-        if(onboard){const patch={name:row.boss,contact:row.boss,line:row.line,city:row.cities[0],photo_url:row.photo_url||u.photo||"",onboarded:true};await API.saveProfile(uid(),patch);Object.assign(state.user,{name:patch.name,photo:patch.photo_url,onboarded:true,city:patch.city})}
+        if(onboard){const patch={name:row.boss,contact:row.boss,line:row.line,city:row.cities[0]===ALL_TW?"":row.cities[0],photo_url:row.photo_url||u.photo||"",onboarded:true};await API.saveProfile(uid(),patch);Object.assign(state.user,{name:patch.name,photo:patch.photo_url,onboarded:true,city:patch.city})}
         await refresh();
       }catch(err){E(ERR(err));return}
       toast(ed?"已儲存修改":"註冊完成，已出現在搜尋結果");
-      if(!ed){state.f={...CREW_F0,city:row.cities[0]};save()}
+      if(!ed){state.f={...CREW_F0,city:row.cities[0]===ALL_TW?"":row.cities[0]};save()}
       goTo(ed?"me":"search");
     });
   });

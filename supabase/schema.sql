@@ -356,6 +356,81 @@ begin
   return r;
 end $$;
 
+-- ========== 推播通知（有人聯絡你時，手機跳通知、桌面圖示顯示數字） ==========
+create extension if not exists pg_net;
+alter table public.profiles add column if not exists notify_seen_at timestamptz;
+
+-- 每支手機的推播訂閱
+create table if not exists public.push_subs(
+  endpoint text primary key,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_subs_user on public.push_subs(user_id);
+alter table public.push_subs enable row level security;  -- 只能透過下面兩個函式存取
+
+-- 推播金鑰（由 push 函式第一次執行時自動產生，App 與會員都讀不到私鑰）
+create table if not exists public.push_keys(
+  id int primary key default 1 check (id = 1),
+  public_key text not null,
+  private_key text not null
+);
+alter table public.push_keys enable row level security;
+
+create or replace function public.save_push_sub(p_endpoint text, p_p256dh text, p_auth text) returns void
+language sql security definer set search_path = public as $$
+  insert into public.push_subs(endpoint, user_id, p256dh, auth) values (p_endpoint, auth.uid(), p_p256dh, p_auth)
+  on conflict (endpoint) do update set user_id = auth.uid(), p256dh = excluded.p256dh, auth = excluded.auth, created_at = now()
+$$;
+create or replace function public.drop_push_sub(p_endpoint text) returns void
+language sql security definer set search_path = public as $$
+  delete from public.push_subs where endpoint = p_endpoint and user_id = auth.uid()
+$$;
+
+-- 給 push 函式用：這則聯絡要通知誰、顯示什麼、未讀幾則（只有伺服器能呼叫）
+create or replace function public.push_target(p_event bigint) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare e public.events; v_owner uuid; v_target text; v_kind text; v_name text; v_seen timestamptz; v_unread int;
+begin
+  select * into e from public.events where id = p_event and kind = 'contact' and created_at > now() - interval '10 minutes';
+  if not found then return null; end if;
+  if e.crew_id is not null then select owner_id, name into v_owner, v_target from public.crews where id = e.crew_id; v_kind := '工班';
+  else select owner_id, title into v_owner, v_target from public.jobs where id = e.job_id; v_kind := '需求'; end if;
+  if v_owner is null or v_owner = e.actor_id then return null; end if;
+  select coalesce(nullif(name,''),'會員') into v_name from public.profiles where id = e.actor_id;
+  select notify_seen_at into v_seen from public.profiles where id = v_owner;
+  select count(*) into v_unread from (
+    select distinct ev.actor_id, coalesce(ev.crew_id, ev.job_id), (ev.created_at at time zone 'Asia/Taipei')::date
+      from public.events ev
+      left join public.crews c on c.id = ev.crew_id
+      left join public.jobs j on j.id = ev.job_id
+     where ev.kind = 'contact' and ev.actor_id <> v_owner
+       and (c.owner_id = v_owner or j.owner_id = v_owner)
+       and ev.created_at > coalesce(v_seen, now() - interval '60 days')) x;
+  return jsonb_build_object('user_id', v_owner, 'title', '1998 有人聯絡你',
+    'body', v_name || ' 想聯絡你的' || v_kind || '「' || v_target || '」', 'unread', v_unread);
+end $$;
+revoke all on function public.push_target(bigint) from public, anon, authenticated;
+grant execute on function public.push_target(bigint) to service_role;
+
+-- 有人按了聯絡，就請 push 函式發通知
+create or replace function public.notify_push() returns trigger
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if new.kind = 'contact' then
+    perform net.http_post(
+      url := 'https://ijgkjaeapejnblarxjry.supabase.co/functions/v1/push',
+      body := jsonb_build_object('event_id', new.id),
+      headers := '{"Content-Type":"application/json"}'::jsonb);
+  end if;
+  return new;
+exception when others then return new;  -- 推播失敗不影響聯絡紀錄
+end $$;
+drop trigger if exists notify_push on public.events;
+create trigger notify_push after insert on public.events for each row execute function public.notify_push();
+
 -- ========== 資料表權限 ==========
 -- 新版 Supabase 專案不會自動把資料表開放給 App，這裡明確授權（實際能看能改什麼仍由上面的 RLS 規則控管）
 grant usage on schema public to anon, authenticated;
@@ -367,3 +442,9 @@ grant execute on function public.admin_reset_password(text, text) to authenticat
 grant execute on function public.register_phone(text, text) to anon, authenticated;
 grant execute on function public.touch() to authenticated;
 grant execute on function public.admin_stats() to authenticated;
+grant execute on function public.save_push_sub(text, text, text) to authenticated;
+grant execute on function public.drop_push_sub(text) to authenticated;
+-- 推播金鑰與訂閱只給伺服器，不開放給 App
+revoke all on public.push_keys from anon, authenticated;
+revoke all on public.push_subs from anon, authenticated;
+grant all on public.push_keys, public.push_subs to service_role;

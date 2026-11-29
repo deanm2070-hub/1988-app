@@ -360,7 +360,7 @@ const ICON={
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
 
-const APP_VERSION="1.3.2",APP_UPDATED="2026/11/28";
+const APP_VERSION="1.3.3",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const CFG=window.APP_CONFIG||{};
 
@@ -534,7 +534,7 @@ function card(c){
   const on=state.favs.includes(c.id);
   return `<div class="card" data-crew="${c.id}" role="button" tabindex="0">
     <div class="card-head">${av(c)}
-      <div class="card-title"><h3>${esc(c.name)}</h3><div class="sub">${esc(areaText(c))}</div></div><div class="card-rate">${rt?`<b>${rt.toFixed(1)}</b> `:""}${starsHtml(rt||4)}</div></div>
+      <div class="card-title"><h3>${esc(c.name)}</h3><div class="sub">${esc(areaText(c))}</div></div><div class="card-rate"><b>${(rt||4).toFixed(1)}</b> ${starsHtml(rt||4)}</div></div>
     <div class="badges">${c.top?'<span class="badge top">置頂</span>':""}${c.verified?'<span class="badge ok">✓ 認證工班</span>':""}<span class="badge">${esc(kindOf(c))}</span>${isMine(c)?'<span class="badge mine">我的工班</span>':""}${c.deleted?'<span class="badge">已停用</span>':""}<span class="badge">${esc(c.avail)}</span></div>
     <div class="chips">${c.trades.map(t=>`<span class="chip trade">${esc(t)}</span>`).join("")}${c.skills.slice(0,3).map(s=>`<span class="chip">${esc(s)}</span>`).join("")}</div>
     <div class="stats"><span>年資 <b>${c.years}</b> 年</span><span>實績 <b>${c.works.length}</b> 件</span><button type="button" class="follow${on?" on":""}" data-follow="crew:${c.id}" aria-pressed="${on}">${on?"♥ 已關注":"♡ 關注"}</button></div>

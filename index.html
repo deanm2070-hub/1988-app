@@ -360,7 +360,7 @@ const ICON={
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
 
-const APP_VERSION="1.3.4",APP_UPDATED="2026/11/28";
+const APP_VERSION="1.4.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const CFG=window.APP_CONFIG||{};
 
@@ -483,6 +483,8 @@ const subMatches=s=>subType(s)==="job"
   ? allJobs().filter(j=>(!s.city||j.city===s.city)&&(!s.dist||!j.dist||j.dist===s.dist)&&(!s.trade||j.trades.includes(s.trade)))
   : allCrews().filter(c=>(!s.city||serves(c,s.city,s.dist))&&(!s.trade||c.trades.includes(s.trade)));
 const support=()=>CFG.support?`請加客服 LINE：<a href="https://line.me/R/ti/p/${encodeURIComponent(CFG.support)}" target="_blank" rel="noopener"><b>${esc(CFG.support)}</b></a>`:"請聯絡平台客服";
+const setBadge=n=>{try{if(!("setAppBadge" in navigator))return;(n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}catch(e){}};
+const badgeAsk=()=>"setAppBadge" in navigator&&window.Notification&&Notification.permission==="default";
 const unreadCount=()=>state.events.filter(e=>e.kind==="contact"&&(!state.seenAt||e.at>state.seenAt)).length;
 
 function bar(title,back){
@@ -492,6 +494,7 @@ function bar(title,back){
 }
 function renderTabs(cur){
   const unread=state.user?unreadCount():0;
+  setBadge(unread);
   $("#tabbar").innerHTML=TABS.map(([k,l])=>`<a href="#${k}"${k===cur?' aria-current="page"':""}>${ICON[k]}${l}${k==="notify"&&unread?`<span class="dot">${unread}</span>`:""}</a>`).join("");
 }
 
@@ -607,10 +610,11 @@ function bindReview(c){const box=$("#revBox");if(!box||!$("#revSend"))return;let
 function viewNotify(){
   bar("查通知");
   const t=state.ntab;
-  $("#app").innerHTML=`
+  $("#app").innerHTML=`${badgeAsk()?`<div class="panel" id="badgeAsk" style="display:flex;gap:10px;align-items:center;margin-bottom:12px"><div style="flex:1"><b>桌面圖示顯示通知數字</b><p class="note" style="margin:2px 0 0">有人聯絡你時，桌面的 1998 圖示會出現紅色數字</p></div><button class="btn sm" id="badgeOn">開啟</button></div>`:""}
   <div class="seg" role="tablist">${[["contact","誰聯絡我"],["viewers","誰看過我"],["subs","篩選條件"]].map(([k,l])=>`<button role="tab" data-nt="${k}" aria-selected="${k===t}">${l}</button>`).join("")}</div>
   <div id="nbody"></div>`;
   document.querySelectorAll("[data-nt]").forEach(b=>b.onclick=()=>{state.ntab=b.dataset.nt;viewNotify()});
+  const bo=$("#badgeOn");if(bo)bo.onclick=()=>Notification.requestPermission().then(r=>{toast(r==="granted"?"已開啟，桌面圖示會顯示通知數字":"沒有開啟，可到手機「設定 → 通知 → 1998」打開");viewNotify();route()}).catch(()=>{});
   const nb=$("#nbody");
   const hasThings=myCrews().length||myJobs().length;
   const item=x=>`<div class="nitem${x.kind==="contact"&&(!state.seenAt||x.at>state.seenAt)?" unread":""}"><div class="avatar">${esc((x.actor_name||"會")[0])}</div><div class="body"><b>${esc(x.actor_name)}</b> ${x.kind==="contact"?(x.target_kind==="job"?`想聯絡你的需求「${esc(x.target)}」`:`點了你的電話或 LINE（${esc(x.target)}）`):`看過${x.target_kind==="job"?"你的需求":"你的工班"}「${esc(x.target)}」`}<div class="sub">${esc([ROLE[x.actor_role],x.actor_city].filter(Boolean).join("・"))}</div></div><span class="time">${esc(ago(x.at))}</span></div>`;

@@ -301,7 +301,7 @@ body.gated #app{padding-bottom:32px}
 body::before{display:none!important}
 .appbar{top:0!important;padding-top:env(safe-area-inset-top,0px)}
 .sheet-bg{padding-top:env(safe-area-inset-top,0px)}
-.adminbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;border:1px dashed var(--warn);border-radius:10px}
+.welcome{text-align:center;gap:10px}.welcome h2{margin:4px 0 0;font-size:24px}.wl-badge{margin:0 auto;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:18px;color:#1b1300;background:linear-gradient(135deg,#ffd76a,#ff9a1f);box-shadow:0 6px 20px rgba(255,154,31,.35)}.wl-main{margin:0;font-size:17px}.wl-main b{color:#ffb020}.wl-list{text-align:left;margin:6px 0 8px;padding-left:22px;color:var(--muted);font-size:14px;line-height:1.8}.adminbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px;border:1px dashed var(--warn);border-radius:10px}
 .adminbar b{color:var(--warn);font-size:13px;margin-right:4px}
 .terms h2{font-size:17px;margin:4px 0 0}.terms p{margin:0;line-height:1.7;font-size:14px}
 .btn[disabled]{opacity:.6;pointer-events:none}
@@ -360,7 +360,7 @@ const ICON={
   me:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a7 7 0 0 1 14 0"/><path d="M3.5 12.5h17"/><path d="M12 5.5v-2"/><path d="M6 15c.5 3 3 5 6 5s5.5-2 6-5"/><circle cx="9.5" cy="16" r=".6" fill="currentColor"/><circle cx="14.5" cy="16" r=".6" fill="currentColor"/></svg>'
 };
 
-const APP_VERSION="1.5.0",APP_UPDATED="2026/11/28";
+const APP_VERSION="1.6.0",APP_UPDATED="2026/11/28";
 const TABS=[["search","找工班"],["jobs","找工作"],["notify","查通知"],["follow","關注"],["me","關於我"]];
 const CFG=window.APP_CONFIG||{};
 
@@ -720,7 +720,7 @@ async function faceLogin(btn){const f=FID.get();
     FID.lock(false);await afterLogin(s.user.id);toast("歡迎回來 "+state.user.name);goTo("search")})}
 // 用密碼登入成功後，問一次要不要開啟 Face ID
 async function offerFaceId(){
-  if(FID.get()&&FID.get().uid===uid())return;if(store.get("p_fid_skip_"+uid(),false))return;if(!await FID.supported())return;
+  if(FID.get()&&FID.get().uid===uid())return;if(store.get("p_fid_skip_"+uid(),false))return;if(!await FID.supported())return;if(state.welcome||$(".welcome")){state.afterWelcome=offerFaceId;return}
   $("#overlay").innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet" role="dialog" aria-modal="true" aria-label="開啟 ${FID.label()}">
     <h2 style="margin:0">下次用 ${FID.label()} 登入？</h2><p class="note" style="margin:0">開啟後，登出再回來時不用輸入密碼，看一下手機就能登入。只在這支手機有效。</p>
     <button class="btn full" id="fidOn">開啟 ${FID.label()}</button><button class="btn ghost full" id="fidNo">以後再說</button></div></div>`;
@@ -765,7 +765,7 @@ function viewLogin(){
       if(!$("#lAgree").checked)return err("請先勾選同意服務條款與隱私權政策");
     }else if(!pw)return err("請輸入密碼");
     busy(ev.submitter||$("#lf button[type=submit]"),async()=>{
-      try{const s=mode==="reg"?await API.signUp(phone,pw):await API.signIn(phone,pw);await afterLogin(s.user.id)}catch(e){err(ERR(e));return}
+      try{const s=mode==="reg"?await API.signUp(phone,pw):await API.signIn(phone,pw);if(mode==="reg")state.welcome=true;await afterLogin(s.user.id)}catch(e){err(ERR(e));return}
       FID.lock(false);const f=FID.get();if(f&&f.uid!==uid())FID.set(null);
       if(!pending()){toast("登入成功，歡迎 "+state.user.name);goTo("search");offerFaceId()}else route();
     });
@@ -852,6 +852,7 @@ function viewMe(){
   <div class="menu">
     ${isAdmin()?`<a href="#admin"><span class="ic" style="background:#d6453d">${MI.lock}</span><span class="t">管理後台<small>工班認證、專業項目、會員密碼重設</small></span><span class="chev">›</span></a>`:""}
     <a href="#me-crew"><span class="ic" style="background:#f6b512">${MI.file}</span><span class="t">我的工班檔案<small>${mine?esc(mine.name)+"・點此修改資料":"工班免費註冊、登記區域與專業項目"}</small></span><span class="chev">›</span></a>
+    <a href="#" id="meCity"><span class="ic" style="background:#4a7bd6">${MI.file}</span><span class="t">所在縣市<small>${esc(u.city||"未填")}・點此修改</small></span><span class="chev">›</span></a>
     <a href="#me-works"><span class="ic" style="background:#2fb5a8">${MI.photo}</span><span class="t">施工實績<small>上傳完工照片給業主看</small></span><span class="chev">›</span></a>
     <a href="#me-privacy"><span class="ic" style="background:#5cb85c">${MI.lock}</span><span class="t">隱私設定</span><span class="chev">›</span></a>
     <a href="#me-help"><span class="ic" style="background:#3b6fd8">${MI.help}</span><span class="t">帳號與協助<small>常見問題、聯絡客服、服務條款</small></span><span class="chev">›</span></a>
@@ -859,6 +860,7 @@ function viewMe(){
   </div>
   <p class="ver">1998 工班媒合・版本 ${APP_VERSION}・${APP_UPDATED} 更新<br><button class="btn sm ghost" id="chkUpd" style="margin-top:8px">檢查更新</button></p>`;
   $("#chkUpd").onclick=()=>{toast("正在檢查新版本…");if(window.checkForUpdate)window.checkForUpdate();else setTimeout(()=>location.reload(),800)};
+  $("#meCity").onclick=e=>{e.preventDefault();askCity(true)};
   $("#mePhoto").onchange=e=>imgToData(e.target.files[0],320,d=>busy(null,async()=>{const url=await up(d);await API.saveProfile(uid(),{photo_url:url});state.user.photo=url;viewMe();toast("已更新大頭貼")}));
   $("#qsub").onclick=()=>{state.ntab="subs"};
   $("#logout").onclick=()=>logout();
@@ -982,6 +984,7 @@ function viewRegister(onboard){
     </div>
     <div class="f">專業項目（可選多個，找不到可直接新增）${msel("trade",allTrades(),"選擇專業項目",true)}</div>
     <label class="f">擅長工程（選填，用頓號分隔）<input id="rSkills" placeholder="例如：浴室翻新、外牆防水、老屋翻修" value="${ed?esc(ed.skills.join("、")):""}"></label>
+    <label class="f">所在縣市（必填，公司或工作室所在地）<select id="rHome"><option value="">請選擇</option>${CITIES.map(c=>`<option${c===state.user.city?" selected":""}>${c}</option>`).join("")}</select></label>
     <div class="f">施工區域（可選多個縣市，全台都接請選「全國」）${msel("city",CITIES,"選擇縣市",false)}</div>
     ${ed?"":`<fieldset><legend>施工實績（選填，可放照片，之後可在「關於我」繼續新增）</legend>
       <div style="display:grid;gap:10px">${[1,2,3].map(i=>`<div class="wrow"><label class="wpic"><input type="file" id="wp${i}" accept="image/*" aria-label="第 ${i} 件實績照片"><span id="wpv${i}">＋照片</span></label><div class="wfields"><input id="w${i}" maxlength="80" placeholder="案名，例如：大安區浴室翻新"><input id="wy${i}" maxlength="20" placeholder="完工年份，例如：2026" inputmode="numeric"></div></div>`).join("")}</div></fieldset>`}
@@ -1007,7 +1010,7 @@ function viewRegister(onboard){
     const row={kind,tax:kind==="公司行號"?tax:"",name:$("#rName").value.trim(),boss:$("#rBoss").value.trim(),phone:$("#rPhone").value.trim(),line:$("#rLine").value.trim(),
       years:Math.max(0,Math.min(80,+$("#rYears").value||0)),trades:checked(fm,"trade"),cities:checked(fm,"city"),skills:$("#rSkills").value.split(/[、,，\s]+/).filter(Boolean).slice(0,20),avail:$("#rAvail").value,
       intro:$("#rIntro").value.trim()};
-    const miss=[!row.name&&"名稱",!row.boss&&"負責人",!/^09\d{8}$/.test(row.phone)&&"10 位數手機號碼",!row.line&&"LINE ID",!row.trades.length&&"至少一個專業項目",!row.cities.length&&"至少一個施工縣市"].filter(Boolean);
+    const home=$("#rHome").value;const miss=[!home&&"所在縣市",!row.name&&"名稱",!row.boss&&"負責人",!/^09\d{8}$/.test(row.phone)&&"10 位數手機號碼",!row.line&&"LINE ID",!row.trades.length&&"至少一個專業項目",!row.cities.length&&"至少一個施工縣市"].filter(Boolean);
     if(miss.length)return E("請填寫："+miss.join("、"));
     busy(fm.querySelector("button[type=submit]"),async()=>{
       try{
@@ -1018,7 +1021,8 @@ function viewRegister(onboard){
           for(const i of [1,2,3]){const t=$("#w"+i).value.trim(),pic=wpics[i];if(!t&&!pic)continue;
             await API.insert("works",{crew_id:id,title:t||"施工實績",year:$("#wy"+i).value.trim()||"—",photo_url:await up(pic)})}
         }
-        if(onboard){const patch={name:row.boss,contact:row.boss,line:row.line,city:row.cities[0]===ALL_TW?"":row.cities[0],photo_url:row.photo_url||u.photo||"",onboarded:true};await API.saveProfile(uid(),patch);Object.assign(state.user,{name:patch.name,photo:patch.photo_url,onboarded:true,city:patch.city})}
+        if(onboard){const patch={name:row.boss,contact:row.boss,line:row.line,city:home,photo_url:row.photo_url||u.photo||"",onboarded:true};await API.saveProfile(uid(),patch);Object.assign(state.user,{name:patch.name,photo:patch.photo_url,onboarded:true,city:patch.city})}
+        if(!onboard&&home!==state.user.city){await API.saveProfile(uid(),{city:home});state.user.city=home}
         await refresh();
       }catch(err){E(ERR(err));return}
       toast(ed?"已儲存修改":"註冊完成，已出現在搜尋結果");
@@ -1145,7 +1149,25 @@ function route(keepScroll){
   ROUTES[cur](); renderTabs(tab);
   if(slideDir&&!matchMedia("(prefers-reduced-motion: reduce)").matches){const m=$("#app");m.animate([{transform:`translateX(${slideDir*40}px)`,opacity:.4},{transform:"none",opacity:1}],{duration:180,easing:"ease-out"})}slideDir=0;
   window.scrollTo(0,keepScroll===true?y:0);
+  if(state.user.onboarded&&!state.user.city){askCity();return}
+  if(state.welcome){state.welcome=false;if(WELCOME_ON)showWelcome()}
 }
+const WELCOME_ON=true;
+function askCity(edit){
+  $("#overlay").innerHTML=`<div class="sheet-bg"><div class="sheet cityask" role="dialog" aria-modal="true" aria-label="請填所在縣市">
+    <h2 style="margin:0">${edit?"修改所在縣市":"請選擇你的所在縣市"}</h2><p class="note" style="margin:0">${edit?"所在縣市是必填資料。":"這是必填資料，選好後就能繼續使用。之後可在「關於我」修改。"}</p>
+    <select id="askCity"><option value="">請選擇</option>${CITIES.map(c=>`<option${c===state.user.city?" selected":""}>${c}</option>`).join("")}</select>
+    <button class="btn full" id="askGo">儲存</button>${edit?`<button class="btn ghost full" id="askNo">取消</button>`:""}</div></div>`;
+  if($("#askNo"))$("#askNo").onclick=()=>$("#overlay").innerHTML="";
+  $("#askGo").onclick=()=>{const c=$("#askCity").value;if(!c){toast("請選擇所在縣市");return}
+    busy($("#askGo"),async()=>{await API.saveProfile(uid(),{city:c});state.user.city=c;$("#overlay").innerHTML="";toast("已儲存");route(true)})}}
+function showWelcome(){
+  document.querySelectorAll(".toast").forEach(t=>t.remove());
+  $("#overlay").innerHTML=`<div class="sheet-bg" id="bg"><div class="sheet welcome" role="dialog" aria-modal="true" aria-label="註冊成功">
+    <div class="wl-badge">VIP</div><h2>🎉 註冊成功！</h2><p class="wl-main">試用期即日起可享 <b>VIP 全功能</b></p>
+    <ul class="wl-list"><li>不限次數查看工班、業主聯絡方式</li><li>不限次數刊登工程需求</li><li>篩選條件通知，有新工班或新案子馬上知道</li></ul>
+    <button class="btn full" id="wlGo">開始使用</button></div></div>`;
+  const done=()=>{$("#overlay").innerHTML="";const f=state.afterWelcome;state.afterWelcome=null;if(f)f()};$("#wlGo").onclick=done;$("#bg").onclick=e=>{if(e.target.id==="bg")done()}}
 ["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});
 let lastTap=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lastTap<300&&!e.target.closest("input,textarea,select,button,a,label,.opt,[data-crew],[role=button]"))e.preventDefault();lastTap=n},{passive:false});
